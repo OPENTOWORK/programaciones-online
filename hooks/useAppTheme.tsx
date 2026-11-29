@@ -35,12 +35,12 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
   const canToggleNightMode = canChooseTheme;
   const [themeId, setThemeIdState] = useState<AppThemeId>(resolveStaffThemeId);
 
-  const athleteColors = Platform.OS === 'web' && user && !isStaff ? getAthleteColors() : null;
+  const athleteColors = user && !isStaff ? getAthleteColors() : null;
 
-  // Sin sesión (login/registro) siempre modo noche para que no mezcle fondo oscuro con tarjeta clara.
+  // Sin sesión en la web, modo noche. En la app instalada el fondo es claro.
   const theme =
     user && canChooseTheme ? getAppTheme(themeId) : (athleteColors?.theme ?? getAppTheme('night'));
-  const scheme = theme.scheme;
+  const scheme = Platform.OS === 'web' ? theme.scheme : 'light';
   const nightMode = theme.id === 'night';
   const brand = athleteColors?.brand;
 

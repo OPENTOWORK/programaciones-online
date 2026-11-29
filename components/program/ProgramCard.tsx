@@ -12,7 +12,9 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePrograms } from '@/hooks/usePrograms';
 import { usePurchases } from '@/hooks/usePurchases';
 import { isAdminRole, isTrainerRole } from '@/lib/athleteService';
+import { getCatalogPriceOffer } from '@/lib/catalogPricing';
 import { priceWithPeriod } from '@/lib/iap/entitlements';
+import { isWebPlatform } from '@/lib/platformAccess';
 import { ensureHypeWeeklyChallengeProgram, ensureVenueCatalogProgram } from '@/lib/programEditService';
 import {
   canEnterHypeCatalogProgram,
@@ -91,11 +93,17 @@ export function ProgramCard({ program, layout = 'compact' }: ProgramCardProps) {
   const storeOffer = storeProducts
     .map((product) => purchases.offers.get(product.productKey))
     .find((offer) => offer !== undefined);
-  // El único precio que se muestra es el que devuelve la tienda para un producto a la venta.
+  // En la ficha, el precio de la tienda sigue arriba. En la web, si la tienda aún no lo da,
+  // el botón muestra el precio del catálogo.
+  const catalogOffer =
+    !isEntitled && isPaidCatalog && isWebPlatform()
+      ? getCatalogPriceOffer(program.catalogPrice, viewingAsAthlete ? 'atleta' : user?.role)
+      : null;
   const priceOffer: { current: string; original?: string; discountPercent?: number } | null =
     !isEntitled && soldInStore && storeOffer
       ? { current: priceWithPeriod(storeOffer.displayPrice, storeOffer.period) }
       : null;
+  const buttonPrice = priceOffer?.current ?? catalogOffer?.current;
 
   const handlePress = async () => {
     if (showStoreBuy) {
@@ -136,7 +144,7 @@ export function ProgramCard({ program, layout = 'compact' }: ProgramCardProps) {
         ? 'Comprar programación'
         : 'Suscribirme'
       : showRequestAccess
-        ? 'Cómo conseguir acceso'
+        ? buttonPrice ?? 'Cómo conseguir acceso'
         : isPlaceholder
           ? 'Próximamente'
           : isLocked

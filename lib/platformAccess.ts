@@ -25,9 +25,18 @@ export function isTrainerRoleOnWeb(role?: UserRole) {
   return isWebPlatform() && isTrainerRole(role);
 }
 
-/** Una ficha a pantalla completa: la app y las vistas previas del teléfono, no el panel web. */
+/** Una ficha a pantalla completa en la app instalada o en una vista previa del teléfono. */
 export function usesPhoneProgramPager(inPhonePreview = false) {
   return !isWebPlatform() || inPhonePreview;
+}
+
+/**
+ * Fichas de programaciones: la app, la web del atleta y las vistas previas.
+ * El panel web del entrenador sigue en lista.
+ */
+export function usesAthleteProgramFichas(role: UserRole | undefined, inPhonePreview = false) {
+  if (inPhonePreview || role === 'atleta') return true;
+  return usesPhoneProgramPager(false);
 }
 
 /** Panel lateral de escritorio: entrenador en web con viewport amplio. */

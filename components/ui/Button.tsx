@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
     // En web la opacidad va dentro del color: react-native-web ignora shadowOpacity con var().
     ...Platform.select({
       web: { shadowColor: brandColor('buttonShadow', 'rgba(168, 95, 46, 0.32)'), shadowOpacity: 1 },
-      default: { shadowColor: brandColors.orangeDark, shadowOpacity: 0.32 },
+      default: { shadowColor: '#C23B66', shadowOpacity: 0.32 },
     }),
     shadowOffset: { width: 0, height: 6 },
     shadowRadius: 12,

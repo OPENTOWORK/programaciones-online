@@ -19,7 +19,7 @@ import { ProgramSchedulePreview } from '@/components/trainer/ProgramSchedulePrev
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { fontUiBold, fontUiRegular, fontUiSemibold } from '@/constants/fonts';
-import { brandColor, brandColors, colors, spacing, typography, withAlpha } from '@/constants/theme';
+import { brandColor, colors, spacing, typography, withAlpha } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
 import {
   attachCatalogPdfToDate,
@@ -345,17 +345,6 @@ export function ProgramSessionsCalendar({
           />
         ) : null}
 
-        {showSampleWeek ? (
-          <View style={styles.sampleFacts}>
-            {['Semana fija', 'No cambia el calendario', 'No modifica la programación'].map((fact) => (
-              <View key={fact} style={styles.sampleFact}>
-                <View style={styles.sampleFactDot} />
-                <Text style={styles.sampleFactText}>{fact}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-
         {isUserActive ? (
           <View style={styles.activeBadge}>
             <Text style={styles.activeBadgeText}>Programación activa</Text>
@@ -512,35 +501,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     color: colors.text,
-  },
-  sampleFacts: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  sampleFact: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    backgroundColor: brandColor('card', '#12161C'),
-    borderWidth: 1,
-    borderColor: brandColor('cardBorder', '#2C313A'),
-  },
-  sampleFactDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: brandColor('action', brandColors.orangeAction),
-  },
-  sampleFactText: {
-    fontFamily: fontUiRegular,
-    fontWeight: 'normal',
-    fontSize: 12,
-    lineHeight: 16,
-    color: brandColor('body', '#C5CAD3'),
   },
   joinButtonText: {
     fontFamily: fontUiBold,

@@ -12,7 +12,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { usePrograms } from '@/hooks/usePrograms';
 import { isGymRole } from '@/lib/athleteService';
-import { usesPhoneProgramPager } from '@/lib/platformAccess';
+import { usesAthleteProgramFichas } from '@/lib/platformAccess';
 import { filterPlansForCededAthlete, filterPlansForUserRole } from '@/lib/programService';
 
 export default function ProgramsScreen() {
@@ -33,8 +33,8 @@ export default function ProgramsScreen() {
   useFocusRefresh(() => refresh());
 
   const pagePlans =
-    usesPhoneProgramPager(preview.enabled || trainerPreview.enabled) &&
     !isGymRole(effectiveRole) &&
+    usesAthleteProgramFichas(effectiveRole, preview.enabled || trainerPreview.enabled) &&
     !error &&
     visiblePlans.length > 0;
 

@@ -1,10 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 
+import { getAthleteColors } from '@/constants/athleteColors';
 import { useAthleteColors } from '@/hooks/useAthleteColors';
 
 /** Franja superior de la barra de pestañas con los dos colores de la paleta, uno en cada mitad. */
 export function AthleteColorStripe() {
-  const duo = useAthleteColors()?.duo;
+  const duo = useAthleteColors()?.duo ?? getAthleteColors().duo;
   if (!duo) return null;
 
   return (

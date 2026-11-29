@@ -28,7 +28,7 @@ import { queueChatPrefill } from '@/lib/chatPrefill';
 import { partitionHypePlanPrograms } from '@/lib/hypeCatalog';
 import { filterActivePersonalizedPlanGroups, groupPersonalizedPlans } from '@/lib/personalizedPlanGroups';
 import { inferPlanValidityFromSessions, isPlanValidityEnded } from '@/lib/planValidity';
-import { isTrainerDesktopWeb, usesPhoneProgramPager } from '@/lib/platformAccess';
+import { isTrainerDesktopWeb, usesAthleteProgramFichas } from '@/lib/platformAccess';
 import { type Plan } from '@/lib/programService';
 import { resolveStandardVenuePrograms } from '@/lib/standardVenueCatalog';
 import type { StandardVenueId } from '@/lib/standardVenues';
@@ -137,9 +137,12 @@ export function PlanCategoryContent({ planId, plan, standardVenue }: PlanCategor
   const preview = useAthletePreviewMode();
   const trainerPreview = useTrainerMobilePreviewMode();
   const viewingAsAthlete = preview.enabled;
-  const phonePager = usesPhoneProgramPager(viewingAsAthlete || trainerPreview.enabled);
   const { width } = useWindowDimensions();
   const { user } = useAuth();
+  const phonePager = usesAthleteProgramFichas(
+    viewingAsAthlete ? 'atleta' : user?.role,
+    viewingAsAthlete || trainerPreview.enabled,
+  );
   const isTrainerDesktop = !viewingAsAthlete && isTrainerDesktopWeb(user?.role);
   const useProgramGrid = isTrainerDesktop && width >= 960;
   const { getByPlanId, refresh } = usePrograms();

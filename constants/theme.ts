@@ -118,9 +118,32 @@ function brandCssVar(role: BrandColorRole) {
   return `--app-brand-${role.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
 }
 
-/** Color de marca: si la paleta activa no lo cambia, se queda `fallback` (en nativo, siempre). */
+/** Rosa y blanco del atleta en la app instalada. En web el atleta usa las variables CSS. */
+const nativeAthleteBrand: BrandColorOverrides = {
+  title: '#C23B66',
+  titleGlow: 'transparent',
+  tag: '#C23B66',
+  body: '#6E5560',
+  card: '#FFFFFF',
+  cardBorder: '#F3D0DB',
+  action: '#E07090',
+  actionInk: '#C23B66',
+  button: '#E07090',
+  buttonEdge: '#C23B66',
+  buttonShadow: 'rgba(224, 112, 144, 0.35)',
+  onButton: '#FFFFFF',
+  price: '#C23B66',
+  pill: '#FFF1F5',
+  pillBorder: '#F3C2D0',
+  inactive: '#E4D5DB',
+  trial: '#C23B66',
+  rest: '#C23B66',
+};
+
+/** Color de marca: en web lo pisa la paleta activa; en la app instalada es el rosa del atleta. */
 export function brandColor(role: BrandColorRole, fallback: string) {
-  return Platform.OS === 'web' ? `var(${brandCssVar(role)}, ${fallback})` : fallback;
+  if (Platform.OS === 'web') return `var(${brandCssVar(role)}, ${fallback})`;
+  return nativeAthleteBrand[role] ?? fallback;
 }
 
 export function brandCssVars(overrides: BrandColorOverrides = {}): Record<string, string> {
@@ -231,18 +254,32 @@ export function withAlpha(color: string, hexAlpha: string) {
   return `${color}${hexAlpha}`;
 }
 
+const nativeAthleteSurface: ThemeSurfacePalette = {
+  background: '#FFFFFF',
+  surface: '#FFFFFF',
+  surfaceLight: '#FFF1F5',
+  surfaceGhost: 'rgba(194, 59, 102, 0.06)',
+  border: '#F3D0DB',
+  text: '#241820',
+  textSecondary: '#6E5560',
+  textMuted: '#8C7380',
+  overlay: 'rgba(36, 24, 32, 0.4)',
+  accent: '#E07090',
+  accentDark: '#C23B66',
+};
+
 export const colors = {
-  background: themeToken(THEME_CSS_VARS.background, darkSurfacePalette.background),
-  surface: themeToken(THEME_CSS_VARS.surface, darkSurfacePalette.surface),
-  surfaceLight: themeToken(THEME_CSS_VARS.surfaceLight, darkSurfacePalette.surfaceLight),
-  surfaceGhost: themeToken(THEME_CSS_VARS.surfaceGhost, darkSurfacePalette.surfaceGhost),
-  border: themeToken(THEME_CSS_VARS.border, darkSurfacePalette.border),
-  text: themeToken(THEME_CSS_VARS.text, darkSurfacePalette.text),
-  textSecondary: themeToken(THEME_CSS_VARS.textSecondary, darkSurfacePalette.textSecondary),
-  textMuted: themeToken(THEME_CSS_VARS.textMuted, darkSurfacePalette.textMuted),
-  overlay: themeToken(THEME_CSS_VARS.overlay, darkSurfacePalette.overlay),
-  accent: themeToken(THEME_CSS_VARS.accent, darkSurfacePalette.accent),
-  accentDark: themeToken(THEME_CSS_VARS.accentDark, darkSurfacePalette.accentDark),
+  background: themeToken(THEME_CSS_VARS.background, nativeAthleteSurface.background),
+  surface: themeToken(THEME_CSS_VARS.surface, nativeAthleteSurface.surface),
+  surfaceLight: themeToken(THEME_CSS_VARS.surfaceLight, nativeAthleteSurface.surfaceLight),
+  surfaceGhost: themeToken(THEME_CSS_VARS.surfaceGhost, nativeAthleteSurface.surfaceGhost),
+  border: themeToken(THEME_CSS_VARS.border, nativeAthleteSurface.border),
+  text: themeToken(THEME_CSS_VARS.text, nativeAthleteSurface.text),
+  textSecondary: themeToken(THEME_CSS_VARS.textSecondary, nativeAthleteSurface.textSecondary),
+  textMuted: themeToken(THEME_CSS_VARS.textMuted, nativeAthleteSurface.textMuted),
+  overlay: themeToken(THEME_CSS_VARS.overlay, nativeAthleteSurface.overlay),
+  accent: themeToken(THEME_CSS_VARS.accent, nativeAthleteSurface.accent),
+  accentDark: themeToken(THEME_CSS_VARS.accentDark, nativeAthleteSurface.accentDark),
   /** Naranja rojizo para apartados de sesión (p. ej. «Parte principal»). */
   accentVivid: brandColors.orangeRed,
   accentBlue: '#00B8D4',

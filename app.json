@@ -127,7 +127,7 @@
     },
     "android": {
       "package": "com.trainingprogline.app",
-      "versionCode": 23,
+      "versionCode": 24,
       "blockedPermissions": [
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO"
