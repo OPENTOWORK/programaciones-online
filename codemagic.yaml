@@ -9,7 +9,9 @@ definitions:
   environment:
     ios_tools: &ios_tools
       node: lts
-      xcode: latest
+      # Expo SDK 56 compila con Xcode 26.4 o superior. El 29 nov 2026 Codemagic
+      # pasó «latest» a Xcode 27.2 y el archivo falla (exit 65). 26.6 ya generó el IPA.
+      xcode: 26.6
       cocoapods: default
     ios_vars: &ios_vars
       BUNDLE_ID: "com.trainingprogline.app"
