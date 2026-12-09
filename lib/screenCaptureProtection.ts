@@ -6,10 +6,10 @@ import { logReleaseDiagnostic, logReleaseError } from '@/lib/releaseDiagnostics'
 /**
  * Interruptor de pantallazos en Android e iOS.
  * `true`: el móvil no puede capturar ni grabar la pantalla.
- * `false`: se vuelven a permitir. El código se queda; solo hay que cambiar esta constante.
+ * `false`: se permiten. Ahora está en false a propósito; para volver a bloquearlos, ponlo en true.
  * En la web no tiene efecto: el navegador siempre puede capturar.
  */
-export const SCREEN_CAPTURE_BLOCKED = true;
+export const SCREEN_CAPTURE_BLOCKED = false;
 
 const PROTECTION_KEY = 'training-progline';
 
