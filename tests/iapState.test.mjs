@@ -14,6 +14,7 @@ import {
   isGoogleAcknowledged,
   isGoogleTestPurchase,
 } from '../supabase/functions/_shared/iap/state.ts';
+import { isAlreadyAcknowledgedResponse } from '../supabase/functions/_shared/iap/googlePlay.ts';
 import { pickGoogleProduct } from '../supabase/functions/_shared/iap/verify.ts';
 
 const NOW = new Date('2026-11-16T12:00:00Z');
@@ -153,6 +154,9 @@ describe('Google Play', () => {
       isGoogleAcknowledged({ acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING' }, 'subscription'),
       false,
     );
+    assert.equal(isAlreadyAcknowledgedResponse(400, '{"error":{"errors":[{"reason":"alreadyAcknowledged"}]}}'), true);
+    assert.equal(isAlreadyAcknowledgedResponse(404, 'alreadyAcknowledged'), false);
+    assert.equal(isAlreadyAcknowledgedResponse(400, 'purchase token is invalid'), false);
   });
 
   it('elige el producto por plan base de la suscripción', () => {

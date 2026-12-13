@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StoreButton } from '@/components/store/StoreButton';
@@ -233,8 +233,9 @@ export default function MyPurchasesScreen() {
       </View>
 
       <Text style={styles.footnote}>
-        Las suscripciones se cancelan desde la tienda donde se contrataron (Google Play o App Store); el acceso se mantiene
-        hasta el final del periodo pagado. Eliminar tu cuenta no cancela una suscripción activa.
+        {Platform.OS === 'ios'
+          ? 'Las suscripciones se cancelan desde el App Store; el acceso se mantiene hasta el final del periodo pagado. Eliminar tu cuenta no cancela una suscripción activa.'
+          : 'Las suscripciones se cancelan desde la tienda donde se contrataron (Google Play o App Store); el acceso se mantiene hasta el final del periodo pagado. Eliminar tu cuenta no cancela una suscripción activa.'}
       </Text>
     </ScrollView>
   );

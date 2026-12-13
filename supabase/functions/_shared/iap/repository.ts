@@ -230,7 +230,9 @@ export async function purchasesToRefresh(
     .select('*')
     .eq('user_id', userId)
     .in('status', ['active', 'grace_period', 'on_hold', 'paused', 'pending'])
-    .or(`last_verified_at.is.null,last_verified_at.lt.${staleBefore},expires_at.lt.${soon}`)
+    .or(
+      `last_verified_at.is.null,last_verified_at.lt.${staleBefore},expires_at.lt.${soon},acknowledged.eq.false`,
+    )
     .order('expires_at', { ascending: true, nullsFirst: false })
     .limit(limit);
   if (error) throw error;

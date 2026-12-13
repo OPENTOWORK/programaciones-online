@@ -25,6 +25,7 @@ export default function StoreScreen() {
     offers,
     progress,
     storeReady,
+    storeOfferError,
     isLoading,
     isRestoring,
     purchase,
@@ -43,7 +44,9 @@ export default function StoreScreen() {
   const hasTestProducts = catalog.some((product) => product.testOnly);
   const isNative = Platform.OS !== 'web';
   const storeUnreachable = isNative && !isLoading && catalog.length > 0 && !storeReady;
-  const nothingPublished = isNative && !isLoading && catalog.length > 0 && storeReady && offers.size === 0;
+  const pricesFailed = isNative && !isLoading && catalog.length > 0 && storeReady && Boolean(storeOfferError);
+  const nothingPublished =
+    isNative && !isLoading && catalog.length > 0 && storeReady && !storeOfferError && offers.size === 0;
 
   if (!user && !authLoading) {
     return <Redirect href="/auth/login" />;
@@ -65,6 +68,7 @@ export default function StoreScreen() {
         ownership={ownershipOf(product)}
         progress={progress[product.productKey]}
         storeReady={storeReady}
+        offerLookupFailed={Boolean(storeOfferError)}
         onBuy={() => void purchase(product)}
         onManage={() => void manageSubscriptions(product)}
         onOpenProgram={programId ? () => router.push(`/program/${programId}`) : undefined}
@@ -83,7 +87,7 @@ export default function StoreScreen() {
         <Text style={styles.heroTitle}>Programaciones</Text>
         <Text style={styles.heroText}>
           Cada programación tiene su propia suscripción: contrata las que quieras, a la vez. El acceso se activa en cuanto
-          la tienda confirma el pago y te sirve en Android, iPhone y la web con tu cuenta.
+          la tienda confirma el pago. Accede a tus entrenamientos desde tus dispositivos con la misma cuenta.
         </Text>
       </View>
 
@@ -99,15 +103,21 @@ export default function StoreScreen() {
         </View>
       ) : null}
 
-      {storeUnreachable || nothingPublished ? (
+      {storeUnreachable || pricesFailed || nothingPublished ? (
         <View style={styles.banner}>
           <Text style={styles.bannerTitle}>
-            {storeUnreachable ? `No hay conexión con ${STORE_NAME}` : `Aún no se pueden contratar en ${STORE_NAME}`}
+            {storeUnreachable
+              ? `No hay conexión con ${STORE_NAME}`
+              : pricesFailed
+                ? `No se han podido consultar los precios de ${STORE_NAME}`
+                : `Aún no se pueden contratar en ${STORE_NAME}`}
           </Text>
           <Text style={styles.bannerText}>
             {storeUnreachable
               ? `Comprueba tu conexión y que has iniciado sesión en ${STORE_NAME}. Lo que ya tienes contratado sigue disponible.`
-              : 'Estamos terminando de publicarlas. Lo que ya tienes contratado sigue disponible.'}
+              : pricesFailed
+                ? 'La consulta ha fallado. Puedes reintentarla. Lo que ya tienes contratado sigue disponible.'
+                : 'Estamos terminando de publicarlas. Lo que ya tienes contratado sigue disponible.'}
           </Text>
           <StoreButton
             title="Reintentar"

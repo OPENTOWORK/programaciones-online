@@ -397,7 +397,10 @@ async function confirmApple(ctx: VerifyContext, userId: string, request: Confirm
   if (transaction.productId !== request.productId) return invalid('product_mismatch');
 
   const [product] = await findProducts(ctx.admin, 'apple_product_id', transaction.productId);
-  if (!product) return invalid('unknown_product');
+  if (!product) {
+    console.info('[iap] producto de Apple no registrado', transaction.productId);
+    return invalid('unknown_product');
+  }
   if (appleProductType(transaction) !== product.product_type) return invalid('type_mismatch');
   if (appleEnvironment(transaction) !== 'production' && !ctx.config.allowTestPurchases) return testRestricted();
 
@@ -429,7 +432,13 @@ async function confirmApple(ctx: VerifyContext, userId: string, request: Confirm
   if (owner !== userId) return conflict(true, saved.purchase);
 
   const alreadyGranted = Boolean(saved.previous && grantsAccess(saved.previous.status, saved.previous.expires_at));
-  return { confirmation: confirmationForState(state, alreadyGranted), purchase: saved.purchase };
+  const confirmation = confirmationForState(state, alreadyGranted);
+  console.info('[iap] compra de Apple verificada', {
+    productId: transaction.productId,
+    productKey: product.product_key,
+    status: confirmation.status,
+  });
+  return { confirmation, purchase: saved.purchase };
 }
 
 export interface AppleNotificationInput {

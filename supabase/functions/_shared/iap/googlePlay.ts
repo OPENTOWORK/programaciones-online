@@ -51,7 +51,18 @@ async function accessToken(account: GoogleServiceAccount): Promise<string> {
   return body.access_token;
 }
 
-async function request<T>(account: GoogleServiceAccount, url: string, init: RequestInit = {}): Promise<T> {
+/** Google responde 400 si el dispositivo ya reconoció la compra. No es un fallo. */
+export function isAlreadyAcknowledgedResponse(status: number, body: string): boolean {
+  if (status !== 400 && status !== 409) return false;
+  return /alreadyacknowledged|already acknowledged/i.test(body);
+}
+
+async function request<T>(
+  account: GoogleServiceAccount,
+  url: string,
+  init: RequestInit = {},
+  alreadyAcknowledgedOk = false,
+): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -69,6 +80,7 @@ async function request<T>(account: GoogleServiceAccount, url: string, init: Requ
   }
 
   const detail = await response.text().catch(() => '');
+  if (alreadyAcknowledgedOk && isAlreadyAcknowledgedResponse(response.status, detail)) return {} as T;
   console.error(`Google Play ${response.status}: ${detail.slice(0, 300)}`);
   // 400/404/410: token inexistente, de otra app o caducado hace tiempo.
   const kind = response.status === 400 || response.status === 404 || response.status === 410 ? 'invalid' : 'retry';
@@ -105,9 +117,14 @@ export async function acknowledgePurchase(
   purchaseToken: string,
 ): Promise<void> {
   const collection = productType === 'subscription' ? 'subscriptions' : 'products';
-  await request(account, `${path(packageName, 'purchases', collection, productId, 'tokens', purchaseToken)}:acknowledge`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: '{}',
-  });
+  await request(
+    account,
+    `${path(packageName, 'purchases', collection, productId, 'tokens', purchaseToken)}:acknowledge`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    },
+    true,
+  );
 }

@@ -22,6 +22,7 @@ const MANAGEMENT_API = `https://api.supabase.com/v1/projects/${PROJECT_REF}`;
 const args = new Set(process.argv.slice(2));
 const DRY_RUN = args.has('--dry-run');
 const SECRETS_ONLY = args.has('--secrets-only');
+const FUNCTIONS_ONLY = args.has('--functions-only');
 
 const env = (name) => process.env[name]?.trim() || null;
 
@@ -107,6 +108,7 @@ async function main() {
   }
 
   if (!SECRETS_ONLY) for (const fn of IAP_FUNCTIONS) deploy(fn, token);
+  if (FUNCTIONS_ONLY) return;
 
   const saved = await setSecrets(token, secrets);
   console.log(`✓ Secretos guardados en Supabase: ${saved.join(', ')}`);

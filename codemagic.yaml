@@ -194,6 +194,9 @@ workflows:
 
   ios-app-store:
     name: Training ProgLine iOS App Store (solo manual)
+    # No lanzar este flujo hasta que las 6 suscripciones estén marcadas en la versión
+    # de app.json (Compras dentro de la app y suscripciones). La primera vez Apple
+    # solo las revisa si van con la versión, y este flujo la envía a revisión al terminar.
     instance_type: mac_mini_m2
     max_build_duration: 120
     # Sin triggering: solo se lanza a mano desde Codemagic, tras validar la versión en TestFlight.

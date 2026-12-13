@@ -403,6 +403,86 @@ describe('App Store: confirmación de compras', () => {
     assert.equal(admin.tables.store_purchases[0].status, 'refunded');
     assert.equal(admin.tables.user_entitlements[0].status, 'refunded');
   });
+
+  it('Hyrox y Calistenia conviven: cancelar o caducar una no toca la otra', async () => {
+    const hyrox = {
+      id: 'prod-hyrox',
+      product_key: 'sub.hyrox.monthly',
+      title: 'Hyrox',
+      product_type: 'subscription',
+      google_product_id: 'sub_hyrox',
+      google_base_plan_id: 'monthly',
+      apple_product_id: 'com.trainingprogline.app.sub.hyrox.monthly',
+      active: true,
+    };
+    const calistenia = {
+      id: 'prod-calistenia',
+      product_key: 'sub.calistenia.monthly',
+      title: 'Calistenia',
+      product_type: 'subscription',
+      google_product_id: 'sub_calistenia',
+      google_base_plan_id: 'monthly',
+      apple_product_id: 'com.trainingprogline.app.sub.calistenia.monthly',
+      active: true,
+    };
+    const admin = createFakeSupabase({ users: [USER_A], products: [hyrox, calistenia] });
+    const context = ctx(admin);
+    const future = Date.now() + 30 * DAY;
+    const signed = (productId, originalTransactionId, expiresDate = future) =>
+      transaction({
+        transactionId: originalTransactionId,
+        originalTransactionId,
+        productId,
+        type: 'Auto-Renewable Subscription',
+        expiresDate,
+      });
+
+    const boughtHyrox = await confirm(context, USER_A, signed(hyrox.apple_product_id, '3000000001'));
+    const boughtCalistenia = await confirm(context, USER_A, signed(calistenia.apple_product_id, '3000000002'));
+    assert.equal(boughtHyrox.confirmation.status, 'entitled');
+    assert.equal(boughtCalistenia.confirmation.status, 'entitled');
+    assert.deepEqual(
+      admin.tables.store_purchases.map((row) => row.purchase_key).sort(),
+      ['3000000001', '3000000002'],
+    );
+    assert.equal(admin.tables.user_entitlements.filter((row) => row.status === 'active').length, 2);
+
+    const hyroxTx = signed(hyrox.apple_product_id, '3000000001');
+    await applyAppleTransactionUpdate(context, {
+      transaction: hyroxTx,
+      renewal: { autoRenewStatus: 0, originalTransactionId: '3000000001' },
+      subscriptionStatus: 1,
+      state: appleTransactionState(hyroxTx, { autoRenewStatus: 0 }, 1),
+      event: 'DID_CHANGE_RENEWAL_STATUS',
+    });
+
+    const hyroxRow = () => admin.tables.store_purchases.find((row) => row.purchase_key === '3000000001');
+    const calisteniaRow = () => admin.tables.store_purchases.find((row) => row.purchase_key === '3000000002');
+    const entitlementOf = (purchaseId) =>
+      admin.tables.user_entitlements.find((row) => row.store_purchase_id === purchaseId);
+
+    assert.equal(hyroxRow().status, 'active');
+    assert.equal(hyroxRow().auto_renew, false);
+    assert.equal(entitlementOf(hyroxRow().id).status, 'active');
+    assert.equal(calisteniaRow().status, 'active');
+    assert.equal(entitlementOf(calisteniaRow().id).status, 'active');
+    assert.equal(admin.tables.store_purchases.length, 2);
+
+    const expiredTx = signed(hyrox.apple_product_id, '3000000001', Date.now() - 60_000);
+    await applyAppleTransactionUpdate(context, {
+      transaction: expiredTx,
+      renewal: { autoRenewStatus: 0, originalTransactionId: '3000000001' },
+      subscriptionStatus: 2,
+      state: appleTransactionState(expiredTx, { autoRenewStatus: 0 }, 2),
+      event: 'EXPIRED',
+    });
+
+    assert.equal(hyroxRow().status, 'expired');
+    assert.equal(entitlementOf(hyroxRow().id).status, 'expired');
+    assert.equal(calisteniaRow().status, 'active');
+    assert.equal(entitlementOf(calisteniaRow().id).status, 'active');
+    assert.equal(calisteniaRow().product_id, calistenia.apple_product_id);
+  });
 });
 
 describe('Pub/Sub: token OIDC de Google', () => {

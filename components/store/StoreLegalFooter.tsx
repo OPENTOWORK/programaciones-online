@@ -11,8 +11,9 @@ export function StoreLegalFooter({ showSubscriptionTerms }: { showSubscriptionTe
   return (
     <View style={styles.footer}>
       <Text style={styles.note}>
-        Tus compras quedan asociadas a tu cuenta de Training ProgLine: las tienes en Android, iPhone y la web con la
-        misma cuenta. El precio y la moneda los indica la tienda según tu país.
+        {Platform.OS === 'ios'
+          ? 'Tus compras quedan asociadas a tu cuenta de Training ProgLine. Accede a tus entrenamientos desde tus dispositivos con la misma cuenta. El precio y la moneda los indica la tienda según tu país.'
+          : 'Tus compras quedan asociadas a tu cuenta de Training ProgLine: las tienes en Android, iPhone y la web con la misma cuenta. El precio y la moneda los indica la tienda según tu país.'}
       </Text>
       <View style={styles.links}>
         <Pressable onPress={() => router.push(PRIVACY_POLICY_ROUTE)} accessibilityRole="link" hitSlop={6}>

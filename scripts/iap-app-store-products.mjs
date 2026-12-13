@@ -14,6 +14,8 @@
  * para la revisión de cada suscripción y enviarlas junto con una versión de la app.
  * Solo crea suscripciones: los productos de otro tipo del manifiesto se listan y se crean desde App Store Connect.
  */
+import { readFileSync } from 'node:fs';
+
 import 'dotenv/config';
 
 import { appStoreConnectToken, readPrivateKey } from './lib/storeApiAuth.mjs';
@@ -22,6 +24,7 @@ import { BILLING_PERIODS, loadStoreProducts, validateStoreProducts } from './lib
 const API = 'https://api.appstoreconnect.apple.com';
 const PLAN_TYPE = 'UPFRONT';
 const APPLY = process.argv.includes('--apply');
+const appVersion = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo.version;
 
 const manifest = loadStoreProducts();
 const errors = validateStoreProducts(manifest);
@@ -57,7 +60,7 @@ if (missing.length) {
   console.log(`App Store Connect (app ${appAppleId}, ${bundleId}) · BLOQUEADO`);
   console.log(`Falta en .env: ${missing.join(', ')}.`);
   console.log('Es una clave de equipo de la App Store Connect API con rol App Manager (no la clave de compras APPLE_IAP_*).\n');
-  console.log('Se crearían estas suscripciones (una por grupo, para poder tener varias a la vez):');
+  console.log(`Se crearían estas suscripciones para la versión ${appVersion} (una por grupo, para poder tener varias a la vez):`);
   for (const product of products) console.log(`  · ${describe(product)}`);
   process.exit(2);
 }
@@ -264,5 +267,5 @@ console.log(
     : '\nLas suscripciones existen en App Store Connect con textos, disponibilidad y precio.',
 );
 console.log(
-  'Apple exige además, en App Store Connect, una captura para la revisión de cada suscripción y enviarlas junto con la próxima versión.',
+  `Apple exige una captura de revisión por suscripción. La primera vez hay que marcarlas en la versión ${appVersion}, en «Compras dentro de la app y suscripciones», antes de enviarla a revisión.`,
 );

@@ -95,14 +95,16 @@ export function ProgramCard({ program, layout = 'compact' }: ProgramCardProps) {
     .find((offer) => offer !== undefined);
   // En la ficha, el precio de la tienda sigue arriba. En la web, si la tienda aún no lo da,
   // el botón muestra el precio del catálogo.
-  const catalogOffer =
-    !isEntitled && isPaidCatalog && isWebPlatform()
+  const catalogPriceOffer =
+    !isEntitled && isPaidCatalog
       ? getCatalogPriceOffer(program.catalogPrice, viewingAsAthlete ? 'atleta' : user?.role)
       : null;
+  const catalogOffer = isWebPlatform() ? catalogPriceOffer : null;
   const priceOffer: { current: string; original?: string; discountPercent?: number } | null =
     !isEntitled && soldInStore && storeOffer
       ? { current: priceWithPeriod(storeOffer.displayPrice, storeOffer.period) }
       : null;
+  const pagePrice = priceOffer ?? catalogPriceOffer;
   const buttonPrice = priceOffer?.current ?? catalogOffer?.current;
 
   const handlePress = async () => {
@@ -244,12 +246,12 @@ export function ProgramCard({ program, layout = 'compact' }: ProgramCardProps) {
               <Text style={styles.priceDiscountPage}>Adquirida</Text>
             </View>
           ) : null}
-          {priceOffer ? (
+          {pagePrice ? (
             <View style={styles.priceBadgePage}>
-              {priceOffer.original ? <Text style={styles.priceOldPage}>{priceOffer.original}</Text> : null}
-              <Text style={styles.pricePage}>{priceOffer.current}</Text>
-              {priceOffer.discountPercent ? (
-                <Text style={styles.priceDiscountPage}>-{priceOffer.discountPercent}%</Text>
+              {pagePrice.original ? <Text style={styles.priceOldPage}>{pagePrice.original}</Text> : null}
+              <Text style={styles.pricePage}>{pagePrice.current}</Text>
+              {pagePrice.discountPercent ? (
+                <Text style={styles.priceDiscountPage}>-{pagePrice.discountPercent}%</Text>
               ) : null}
             </View>
           ) : null}
@@ -408,8 +410,7 @@ const styles = StyleSheet.create({
   pageRest: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'flex-start',
-    paddingTop: 16,
+    justifyContent: 'center',
   },
   copy: {
     flexGrow: 1,
@@ -497,13 +498,12 @@ const styles = StyleSheet.create({
   priceBadgePage: {
     alignSelf: 'center',
     alignItems: 'center',
-    marginTop: 12,
     gap: 2,
   },
   pricePage: {
     fontFamily: fontUiBold,
     fontWeight: 'normal',
-    color: brandColor('price', '#00E5FF'),
+    color: '#2F6BFF',
     fontSize: 22,
     lineHeight: 28,
     textAlign: 'center',

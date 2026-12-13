@@ -286,6 +286,52 @@ test('varias suscripciones conviven: cada una se refleja en su producto', () => 
   assert.deepEqual(productOwnership(basico, context), { kind: 'none' });
 });
 
+test('Hyrox y Calistenia se compran y caducan por separado', () => {
+  const hyrox = subscription('hyrox', 'program-hyrox');
+  const calistenia = subscription('calistenia', 'program-calistenia');
+  const hyroxEntitlement = storeEntitlement(hyrox.id, 'program-hyrox', 'app_store');
+  const calisteniaEntitlement = storeEntitlement(calistenia.id, 'program-calistenia', 'app_store');
+  const both = {
+    entitlements: [hyroxEntitlement, calisteniaEntitlement],
+    purchases: [
+      purchase({ id: 'p-hyrox', productKey: hyrox.productKey, store: 'app_store', platform: 'ios' }),
+      purchase({ id: 'p-calistenia', productKey: calistenia.productKey, store: 'app_store', platform: 'ios' }),
+    ],
+    currentStore: 'app_store',
+    now: NOW,
+  };
+
+  assert.equal(productOwnership(hyrox, { ...both, entitlements: [hyroxEntitlement] }).kind, 'owned');
+  assert.deepEqual(productOwnership(calistenia, { ...both, entitlements: [hyroxEntitlement] }), { kind: 'none' });
+  assert.deepEqual(
+    [...entitledProgramIds([hyroxEntitlement, calisteniaEntitlement], { now: NOW })].sort(),
+    ['program-calistenia', 'program-hyrox'],
+  );
+
+  const hyroxCancelled = purchase({
+    id: 'p-hyrox',
+    productKey: hyrox.productKey,
+    store: 'app_store',
+    platform: 'ios',
+    autoRenew: false,
+  });
+  assert.deepEqual(renewalInfo(hyroxCancelled, NOW), {
+    label: 'Acceso hasta el',
+    date: formatPurchaseDate(hyroxCancelled.expiresAt),
+  });
+
+  const hyroxExpired = { ...hyroxEntitlement, expiresAt: new Date(NOW - HOUR).toISOString() };
+  assert.deepEqual(
+    [...entitledProgramIds([hyroxExpired, calisteniaEntitlement], { now: NOW })],
+    ['program-calistenia'],
+  );
+  assert.equal(productOwnership(hyrox, { ...both, entitlements: [hyroxExpired, calisteniaEntitlement] }).kind, 'none');
+  assert.equal(
+    productOwnership(calistenia, { ...both, entitlements: [hyroxExpired, calisteniaEntitlement] }).kind,
+    'owned',
+  );
+});
+
 test('no se vuelve a vender una programación a la que ya se tiene acceso por otra vía', () => {
   const hype = subscription('hype', 'program-hype');
   const manual = { programId: 'program-hype', storeProductId: null, productKey: null, source: 'manual', expiresAt: null };

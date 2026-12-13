@@ -9,7 +9,7 @@ export type StandardVenuePriceTier = 'basic' | 'intermediate' | 'advanced';
 
 export const STANDARD_VENUE_PRICES: Record<StandardVenuePriceTier, string> = {
   basic: '13,99 € / mes',
-  intermediate: '15,99 € / mes',
+  intermediate: '14,99 € / mes',
   advanced: '19,99 € / mes',
 };
 

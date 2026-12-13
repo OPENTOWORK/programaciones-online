@@ -1,6 +1,6 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -83,7 +83,9 @@ export default function DeleteAccountScreen() {
           <Text style={styles.warningText}>
             Perderás el acceso a las programaciones y suscripciones compradas con esta cuenta.
             {hasRenewingSubscription
-              ? ' Eliminar la cuenta no cancela tus suscripciones de Google Play o del App Store: cancélalas antes desde la tienda para que no se vuelvan a cobrar.'
+              ? Platform.OS === 'ios'
+                ? ' Eliminar la cuenta no cancela tus suscripciones del App Store: cancélalas antes desde la tienda para que no se vuelvan a cobrar.'
+                : ' Eliminar la cuenta no cancela tus suscripciones de Google Play o del App Store: cancélalas antes desde la tienda para que no se vuelvan a cobrar.'
               : ''}
           </Text>
           {hasRenewingSubscription && storeReady ? (

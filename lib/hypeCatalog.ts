@@ -6,7 +6,7 @@ import type { Program, UserRole } from '@/lib/types';
 export const HYPE_PROGRAM_PRICES = {
   challenge: '5,99 € / mes',
   basic: '9,99 € / mes',
-  standard: '15,99 € / mes',
+  standard: '14,99 € / mes',
 } as const;
 
 export type HypeProgramPriceTier = keyof typeof HYPE_PROGRAM_PRICES;

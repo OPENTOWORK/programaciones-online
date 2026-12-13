@@ -62,6 +62,8 @@ interface PurchasesContextValue {
   /** Precio de la tienda por `productKey`. Solo en Android/iOS con la tienda conectada. */
   offers: Map<string, StoreOffer>;
   storeReady: boolean;
+  /** La consulta de precios falló. Distinto de un producto que la tienda no tiene. */
+  storeOfferError: string | null;
   /** Tienda que cobra en este dispositivo (null en la web). */
   currentStore: StoreName | null;
   snapshot: EntitlementSnapshot | null;
@@ -97,6 +99,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
   const [catalog, setCatalog] = useState<StoreCatalogProduct[]>([]);
   const [offers, setOffers] = useState<Map<string, StoreOffer>>(new Map());
   const [storeReady, setStoreReady] = useState(false);
+  const [storeOfferError, setStoreOfferError] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<EntitlementSnapshot | null>(null);
   const [snapshotIsCached, setSnapshotIsCached] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -180,6 +183,11 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
     async (request: PurchaseConfirmationRequest, owner: string) => {
       const { confirmation, snapshot: next } = await confirmPurchaseWithServer(request);
       if (next) applySnapshot(next, owner);
+      console.info('[iap] confirm_result', {
+        productId: request.productId,
+        status: confirmation.status,
+        reason: confirmation.status === 'invalid' ? confirmation.reason : null,
+      });
       return confirmation;
     },
     [applySnapshot],
@@ -200,7 +208,8 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
     if (!flow) return;
     const [loadedOffers] = await Promise.all([loadStoreOffers(products), flow.recover(false).catch(() => undefined)]);
     if (activeUserRef.current !== owner) return;
-    setOffers(loadedOffers);
+    setOffers(loadedOffers.offers);
+    setStoreOfferError(loadedOffers.error);
     if (fromDatabase?.purchases.length) {
       const synced = await syncPurchasesWithServer();
       if (synced) applySnapshot(synced, owner);
@@ -213,6 +222,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
     setProgress({});
     setOffers(new Map());
     setStoreReady(false);
+    setStoreOfferError(null);
     setSnapshot(null);
     setCatalog([]);
     catalogRef.current = [];
@@ -258,7 +268,8 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
         flow?.recover(false).catch(() => undefined),
       ]);
       if (cancelled) return;
-      setOffers(loadedOffers);
+      setOffers(loadedOffers.offers);
+      setStoreOfferError(loadedOffers.error);
 
       if (hasPurchases) {
         const synced = await syncPurchasesWithServer();
@@ -341,6 +352,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
         );
       } catch (error) {
         const code = storeErrorCode(error);
+        console.info('[iap] purchase_error', { productId: storeProductId(product), code: code ?? null });
         const message = messageForStoreError(code);
         if (code === 'already-owned' || code === 'duplicate-purchase') {
           setProductProgress(key, { kind: 'verifying' });
@@ -404,6 +416,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
       catalog,
       offers,
       storeReady,
+      storeOfferError,
       currentStore: CURRENT_STORE,
       snapshot,
       isLoading,
@@ -439,6 +452,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
       restore,
       retryStore,
       snapshot,
+      storeOfferError,
       storeReady,
     ],
   );

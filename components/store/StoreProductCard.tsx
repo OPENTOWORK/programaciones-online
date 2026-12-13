@@ -5,6 +5,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { fontUiBold, fontUiRegular, fontUiSemibold } from '@/constants/fonts';
 import { storeColors } from '@/constants/storeColors';
 import { billingPeriodLabel, entitlementSourceLabel, priceWithPeriod, renewalInfo } from '@/lib/iap/entitlements';
+import { benefitsForPlatform } from '@/lib/storeCompliance';
 import type { ProductOwnership, PurchaseProgress, PurchaseRecord, StoreCatalogProduct, StoreOffer } from '@/lib/iap/types';
 
 const STORE_NAME = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
@@ -29,6 +30,8 @@ interface StoreProductCardProps {
   progress?: PurchaseProgress;
   /** La tienda del dispositivo está conectada. En la web solo se informa. */
   storeReady: boolean;
+  /** La consulta a la tienda falló. No es lo mismo que un producto que la tienda no vende. */
+  offerLookupFailed?: boolean;
   onBuy: () => void;
   onManage?: () => void;
   onOpenProgram?: () => void;
@@ -41,6 +44,7 @@ export function StoreProductCard({
   ownership,
   progress,
   storeReady,
+  offerLookupFailed = false,
   onBuy,
   onManage,
   onOpenProgram,
@@ -73,7 +77,7 @@ export function StoreProductCard({
       {product.benefits.length > 0 ? (
         <View style={styles.benefits}>
           <Text style={styles.benefitsTitle}>Incluye</Text>
-          {product.benefits.map((benefit) => (
+          {benefitsForPlatform(product.benefits, Platform.OS).map((benefit) => (
             <View key={benefit} style={styles.benefitRow}>
               <AppIcon name="check" size={16} color={storeColors.primary} />
               <Text style={styles.benefitText}>{benefit}</Text>
@@ -108,9 +112,11 @@ export function StoreProductCard({
       ) : !storeReady ? (
         <Text style={styles.unavailable}>
           {Platform.OS === 'web'
-            ? 'Se contrata desde la app de Training ProgLine para Android o iPhone.'
+            ? 'Se contrata desde la app de Training ProgLine.'
             : `No hay conexión con ${STORE_NAME} en este momento.`}
         </Text>
+      ) : offerLookupFailed ? (
+        <Text style={styles.unavailable}>No se han podido consultar los precios. Pulsa Reintentar.</Text>
       ) : !offer ? (
         <Text style={styles.unavailable}>Todavía no está disponible en {STORE_NAME}.</Text>
       ) : progress?.kind === 'verifying' || progress?.kind === 'pending' ? null : (

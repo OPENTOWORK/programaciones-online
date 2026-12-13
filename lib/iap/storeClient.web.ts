@@ -31,8 +31,12 @@ export async function connectStore(): Promise<boolean> {
 
 export async function disconnectStore(): Promise<void> {}
 
-export async function loadStoreOffers(_products: StoreCatalogProduct[]): Promise<Map<string, StoreOffer>> {
-  return new Map();
+export async function loadStoreOffers(_products: StoreCatalogProduct[]): Promise<{
+  offers: Map<string, StoreOffer>;
+  missingProductIds: string[];
+  error: string | null;
+}> {
+  return { offers: new Map(), missingProductIds: [], error: null };
 }
 
 export async function startStorePurchase(

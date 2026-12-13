@@ -7,6 +7,7 @@ import test from 'node:test';
 
 import { evaluateReadiness, IAP_FUNCTIONS, LIFECYCLE_EVENTS } from '../scripts/lib/iapReadiness.mjs';
 import { appStoreConnectToken, parseServiceAccount } from '../scripts/lib/storeApiAuth.mjs';
+import { benefitsForPlatform } from '../lib/storeCompliance.ts';
 import {
   catalogRow,
   googleMoney,
@@ -18,6 +19,16 @@ import {
 const manifest = loadStoreProducts();
 const clone = () => structuredClone(manifest);
 
+// Product IDs reales de App Store Connect. No salen de un patrón común.
+const APPLE_PRODUCT_IDS = {
+  basico: 'com.trainingprogline.app.sub.basico.monthly',
+  calistenia: 'com.trainingprogline.calistenia.monthly',
+  athx: 'com.trainingprogline.app.sub.athx.monthly.v2',
+  crosstraining: 'com.trainingprogline.cross.monthly',
+  hype: 'com.trainingprogline.hype.monthly',
+  hyrox: 'com.trainingprogline.hyrox.monthly',
+};
+
 test('el manifiesto de productos cumple las reglas de Google Play y App Store Connect', () => {
   assert.deepEqual(validateStoreProducts(manifest), []);
 });
@@ -25,11 +36,11 @@ test('el manifiesto de productos cumple las reglas de Google Play y App Store Co
 test('seis suscripciones mensuales independientes con los precios iniciales acordados', () => {
   const expected = {
     basico: '9.99',
-    calistenia: '15.99',
-    athx: '15.99',
-    crosstraining: '15.99',
-    hype: '15.99',
-    hyrox: '15.99',
+    calistenia: '14.99',
+    athx: '14.99',
+    crosstraining: '14.99',
+    hype: '14.99',
+    hyrox: '14.99',
   };
   assert.equal(manifest.products.length, 6);
   for (const product of manifest.products) {
@@ -41,11 +52,33 @@ test('seis suscripciones mensuales independientes con los precios iniciales acor
     assert.equal(product.productKey, `sub.${slug}.monthly`);
     assert.equal(product.google.productId, `sub_${slug}`);
     assert.equal(product.google.basePlanId, 'monthly');
-    assert.equal(product.apple.productId, `com.trainingprogline.app.sub.${slug}.monthly`);
+    assert.equal(product.apple.productId, APPLE_PRODUCT_IDS[slug], slug);
+    assert.equal(product.apple.productId.includes('..'), false);
     assert.equal(product.programs.length, 1);
   }
   const groups = new Set(manifest.products.map((product) => product.apple.group.referenceName));
   assert.equal(groups.size, 6, 'un grupo de Apple por suscripción para que puedan coexistir');
+  const fromPattern = manifest.products.filter((product) => {
+    const slug = product.productKey.split('.')[1];
+    return product.apple.productId === `com.trainingprogline.app.sub.${slug}.monthly`;
+  });
+  assert.deepEqual(
+    fromPattern.map((product) => product.productKey),
+    ['sub.basico.monthly'],
+    'solo Básico coincide con el patrón antiguo; el resto usa el Product ID de App Store Connect',
+  );
+});
+
+test('en iOS la ficha no nombra Android aunque Supabase aún tenga la frase antigua', () => {
+  const benefits = [
+    'Acceso completo a la programación Hyrox',
+    'En Android, iPhone y web con tu cuenta',
+  ];
+  assert.deepEqual(benefitsForPlatform(benefits, 'ios'), [
+    'Acceso completo a la programación Hyrox',
+    'Accede a tus entrenamientos desde tus dispositivos con la misma cuenta.',
+  ]);
+  assert.deepEqual(benefitsForPlatform(benefits, 'android'), benefits);
 });
 
 test('detecta identificadores y textos que las tiendas rechazarían', () => {
@@ -98,7 +131,7 @@ test('la suscripción de Google Play se crea mensual, renovable y solo con preci
     {
       regionCode: 'ES',
       newSubscriberAvailability: true,
-      price: { currencyCode: 'EUR', units: '15', nanos: 990_000_000 },
+      price: { currencyCode: 'EUR', units: '14', nanos: 990_000_000 },
     },
   ]);
 });

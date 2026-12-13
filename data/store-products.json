@@ -1,5 +1,5 @@
 {
-  "$comment": "Única fuente de los productos de las tiendas. La leen scripts/iap-admin.mjs (Supabase), scripts/iap-google-play-products.mjs y scripts/iap-app-store-products.mjs. Los identificadores de las tiendas no se pueden reutilizar nunca: no los cambies una vez creados. Los precios son los iniciales para España; el precio que ve el usuario lo da siempre la tienda.",
+  "$comment": "Única fuente de los productos de las tiendas. La leen scripts/iap-admin.mjs (Supabase), scripts/iap-google-play-products.mjs y scripts/iap-app-store-products.mjs. apple.productId es el Product ID exacto de App Store Connect: no se genera con un patrón. Los identificadores de las tiendas no se pueden reutilizar nunca. Los precios son los iniciales para España; el precio que ve el usuario lo da siempre la tienda.",
   "version": 1,
   "android": {
     "packageName": "com.trainingprogline.app",
@@ -28,7 +28,7 @@
           "Acceso completo a la programación Básico",
           "Para principiantes o quien retoma el entreno tras tiempo parado",
           "Material: mancuernas, barra y discos, banco y rack",
-          "En Android, iPhone y web con tu cuenta"
+          "Accede a tus entrenamientos desde tus dispositivos con la misma cuenta."
         ]
       },
       "google": {
@@ -54,7 +54,7 @@
       "billingPeriod": "P1M",
       "sortOrder": 20,
       "programs": [{ "id": "5c70a402-f829-4d94-883b-d844955ef0b8", "name": "Calistenia" }],
-      "price": { "amount": "15.99", "currency": "EUR" },
+      "price": { "amount": "14.99", "currency": "EUR" },
       "app": {
         "title": "Calistenia",
         "description": "Fuerza relativa y control en barra, fondos y progresiones de peso corporal.",
@@ -62,7 +62,7 @@
           "Acceso completo a la programación Calistenia",
           "Para quien domina lo básico y quiere progresar en barra y peso corporal",
           "Material: barra de dominadas, paralelas, anillas y banda elástica",
-          "En Android, iPhone y web con tu cuenta"
+          "Accede a tus entrenamientos desde tus dispositivos con la misma cuenta."
         ]
       },
       "google": {
@@ -75,7 +75,7 @@
         }
       },
       "apple": {
-        "productId": "com.trainingprogline.app.sub.calistenia.monthly",
+        "productId": "com.trainingprogline.calistenia.monthly",
         "referenceName": "Calistenia mensual",
         "displayName": "Calistenia",
         "description": "Acceso a la programación Calistenia",
@@ -88,7 +88,7 @@
       "billingPeriod": "P1M",
       "sortOrder": 30,
       "programs": [{ "id": "9b9d3120-adca-4227-aa0d-22fd5f617e61", "name": "ATHX" }],
-      "price": { "amount": "15.99", "currency": "EUR" },
+      "price": { "amount": "14.99", "currency": "EUR" },
       "app": {
         "title": "ATHX",
         "description": "Condición híbrida: potencia, agilidad y trabajo metabólico en el mismo bloque.",
@@ -96,7 +96,7 @@
           "Acceso completo a la programación ATHX",
           "Para atletas con base que buscan mezclar fuerza, potencia y condición",
           "Material: turf, kettlebells, balón medicinal y conos",
-          "En Android, iPhone y web con tu cuenta"
+          "Accede a tus entrenamientos desde tus dispositivos con la misma cuenta."
         ]
       },
       "google": {
@@ -109,7 +109,7 @@
         }
       },
       "apple": {
-        "productId": "com.trainingprogline.app.sub.athx.monthly",
+        "productId": "com.trainingprogline.app.sub.athx.monthly.v2",
         "referenceName": "ATHX mensual",
         "displayName": "ATHX",
         "description": "Acceso a la programación ATHX",
@@ -122,7 +122,7 @@
       "billingPeriod": "P1M",
       "sortOrder": 40,
       "programs": [{ "id": "7cef96c9-69e2-4c4d-8f1f-77d7493678d7", "name": "Crosstraining" }],
-      "price": { "amount": "15.99", "currency": "EUR" },
+      "price": { "amount": "14.99", "currency": "EUR" },
       "app": {
         "title": "Crosstraining",
         "description": "Entrenamiento funcional con barra, cajón y máquina para construir motor.",
@@ -130,7 +130,7 @@
           "Acceso completo a la programación Crosstraining",
           "Para personas con experiencia en fuerza que quieren mejorar el motor",
           "Material: barra y discos, cajón pliométrico, remo y kettlebells",
-          "En Android, iPhone y web con tu cuenta"
+          "Accede a tus entrenamientos desde tus dispositivos con la misma cuenta."
         ]
       },
       "google": {
@@ -143,7 +143,7 @@
         }
       },
       "apple": {
-        "productId": "com.trainingprogline.app.sub.crosstraining.monthly",
+        "productId": "com.trainingprogline.cross.monthly",
         "referenceName": "Crosstraining mensual",
         "displayName": "Crosstraining",
         "description": "Acceso a la programación Crosstraining",
@@ -156,7 +156,7 @@
       "billingPeriod": "P1M",
       "sortOrder": 50,
       "programs": [{ "id": "a8ade79c-94aa-4960-9cd6-de5a8e6e8f0b", "name": "Hype" }],
-      "price": { "amount": "15.99", "currency": "EUR" },
+      "price": { "amount": "14.99", "currency": "EUR" },
       "app": {
         "title": "Hype",
         "description": "Sesiones de alta intensidad para subir el ritmo y la capacidad de trabajo.",
@@ -164,7 +164,7 @@
           "Acceso completo a la programación Hype",
           "Para atletas avanzados que toleran alta intensidad y mucho volumen",
           "Material: cuerda de batalla, slam ball, mancuernas y cajón",
-          "En Android, iPhone y web con tu cuenta"
+          "Accede a tus entrenamientos desde tus dispositivos con la misma cuenta."
         ]
       },
       "google": {
@@ -177,7 +177,7 @@
         }
       },
       "apple": {
-        "productId": "com.trainingprogline.app.sub.hype.monthly",
+        "productId": "com.trainingprogline.hype.monthly",
         "referenceName": "Hype mensual",
         "displayName": "Hype",
         "description": "Acceso a la programación Hype",
@@ -190,7 +190,7 @@
       "billingPeriod": "P1M",
       "sortOrder": 60,
       "programs": [{ "id": "364f8433-601e-4511-85bf-6cad6374acd5", "name": "Hyrox" }],
-      "price": { "amount": "15.99", "currency": "EUR" },
+      "price": { "amount": "14.99", "currency": "EUR" },
       "app": {
         "title": "Hyrox",
         "description": "Preparación de carrera: estaciones, trineo y máquina con ritmo de competición.",
@@ -198,7 +198,7 @@
           "Acceso completo a la programación Hyrox",
           "Para quien prepara Hyrox o carreras de estaciones y running",
           "Material: SkiErg o remo, trineo, saco y turf",
-          "En Android, iPhone y web con tu cuenta"
+          "Accede a tus entrenamientos desde tus dispositivos con la misma cuenta."
         ]
       },
       "google": {
@@ -211,7 +211,7 @@
         }
       },
       "apple": {
-        "productId": "com.trainingprogline.app.sub.hyrox.monthly",
+        "productId": "com.trainingprogline.hyrox.monthly",
         "referenceName": "Hyrox mensual",
         "displayName": "Hyrox",
         "description": "Acceso a la programación Hyrox",

@@ -65,13 +65,28 @@ export function storeErrorCode(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined;
 }
 
+/** Diagnóstico de tienda. Nunca incluye recibos, tokens ni credenciales. */
+export function logStore(event: string, fields: Record<string, string | number | boolean | null | string[]> = {}): void {
+  console.info(`[iap] ${event}`, fields);
+}
+
+export interface StoreOfferLoad {
+  offers: Map<string, StoreOffer>;
+  /** Product IDs pedidos a la tienda y que no vinieron en la respuesta. */
+  missingProductIds: string[];
+  /** Fallo de la consulta. Null si la tienda respondió, aunque falte algún producto. */
+  error: string | null;
+}
+
 export async function connectStore(): Promise<boolean> {
   const module = iap();
   if (!module || !STORE_PLATFORM) return false;
   try {
-    return await module.initConnection();
+    const connected = await module.initConnection();
+    if (!connected) logStore('init_error', { message: 'La tienda no aceptó la conexión' });
+    return connected;
   } catch (error) {
-    console.warn('No se pudo conectar con la tienda', error);
+    logStore('init_error', { message: error instanceof Error ? error.message : 'error' });
     return false;
   }
 }
@@ -144,11 +159,19 @@ function offerFor(product: StoreCatalogProduct, storeProduct: Record<string, unk
   };
 }
 
+function returnedProductId(item: Record<string, unknown>): string | null {
+  const id = item.id ?? item.productId;
+  return typeof id === 'string' && id ? id : null;
+}
+
 /** Precios y datos de compra de la tienda. Un producto que la tienda no devuelve no se puede comprar. */
-export async function loadStoreOffers(products: StoreCatalogProduct[]): Promise<Map<string, StoreOffer>> {
+export async function loadStoreOffers(products: StoreCatalogProduct[]): Promise<StoreOfferLoad> {
   const offers = new Map<string, StoreOffer>();
   const module = iap();
-  if (!module) return offers;
+  if (!module) return { offers, missingProductIds: [], error: null };
+
+  const missingProductIds: string[] = [];
+  let error: string | null = null;
 
   for (const type of ['in-app', 'subs'] as const) {
     const wanted = products.filter(
@@ -156,19 +179,27 @@ export async function loadStoreOffers(products: StoreCatalogProduct[]): Promise<
     );
     if (!wanted.length) continue;
 
+    const skus = [...new Set(wanted.map((product) => storeProductId(product)!))];
+    logStore('products_requested', { type, productIds: skus });
     try {
-      const skus = [...new Set(wanted.map((product) => storeProductId(product)!))];
       const results = ((await module.fetchProducts({ skus, type })) ?? []) as unknown as Record<string, unknown>[];
+      const returned = results.map(returnedProductId).filter((id): id is string => Boolean(id));
+      logStore('products_returned', { type, productIds: returned });
       for (const product of wanted) {
-        const storeProduct = results.find((item) => item.id === storeProductId(product));
+        const sku = storeProductId(product);
+        const storeProduct = results.find((item) => returnedProductId(item) === sku);
         const offer = storeProduct ? offerFor(product, storeProduct) : null;
         if (offer?.displayPrice) offers.set(product.productKey, offer);
+        else if (sku) missingProductIds.push(sku);
       }
-    } catch (error) {
-      console.warn('No se pudieron cargar los productos de la tienda', error);
+    } catch (errorValue) {
+      error = errorValue instanceof Error ? errorValue.message : 'error';
+      logStore('products_error', { type, message: error });
     }
   }
-  return offers;
+
+  if (missingProductIds.length) logStore('products_missing', { productIds: missingProductIds });
+  return { offers, missingProductIds, error };
 }
 
 /** Abre la hoja de pago de la tienda. La compra llega después por el flujo de compras. */
@@ -177,6 +208,7 @@ export async function startStorePurchase(product: StoreCatalogProduct, offer: St
   const sku = storeProductId(product);
   if (!module || !sku) throw Object.assign(new Error('Tienda no disponible'), { code: 'iap-not-available' });
 
+  logStore('purchase_requested', { productId: sku, type: product.productType });
   if (product.productType === 'subscription') {
     await module.requestPurchase({
       type: 'subs',
@@ -232,10 +264,10 @@ export function createStoreFlow(
   }
 }
 
-/** iOS: sincroniza con el App Store (puede pedir el Apple ID). Android consulta Google Play directamente. */
+/** iOS sincroniza con el App Store (puede pedir el Apple ID). Android pide a Google Play las compras de la cuenta. */
 export async function syncStoreTransactions(): Promise<void> {
   const module = iap();
-  if (!module || STORE_PLATFORM !== 'ios') return;
+  if (!module || !STORE_PLATFORM) return;
   await module.restorePurchases();
 }
 

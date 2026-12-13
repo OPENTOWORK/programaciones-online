@@ -17,7 +17,7 @@ La única fuente de productos, ids, textos y precios iniciales es `data/store-pr
 | Productos en App Store Connect | **Sin crear**: falta una clave de la App Store Connect API. El script que los crea está listo |
 | Notificaciones (Google RTDN y App Store Server Notifications V2) | Las funciones ya responden. Falta crear el tema de Pub/Sub, enlazarlo en Play Console y poner las dos URL en App Store Connect |
 | Android | AAB 1.0.22 (versionCode 23), firmado con la clave de subida y con el permiso `BILLING` |
-| iOS | IPA 1.0.22 (1) compilada y firmada en EAS. **Sin subir a TestFlight**: EAS no tiene una clave de la App Store Connect API |
+| iOS | Versión **1.0.24** en `app.json`. Codemagic (`ios-testflight`) la sube a TestFlight y no la envía a revisión. Las 6 suscripciones hay que marcarlas en esa versión antes de usar `ios-app-store` |
 | Codemagic | Tres flujos: desarrollo, TestFlight y App Store. Un push a `main` solo sube a TestFlight |
 | Compras reales | **Ninguna todavía**. Las pruebas automáticas usan datos simulados y no sustituyen a una compra en la tienda |
 
@@ -31,11 +31,11 @@ Seis suscripciones mensuales independientes, con renovación automática. Se pue
 | Programación | `product_key` | Google Play (producto / plan base) | Apple Product ID | Precio inicial en España |
 | --- | --- | --- | --- | --- |
 | Básico | `sub.basico.monthly` | `sub_basico` / `monthly` | `com.trainingprogline.app.sub.basico.monthly` | 9,99 € |
-| Calistenia | `sub.calistenia.monthly` | `sub_calistenia` / `monthly` | `com.trainingprogline.app.sub.calistenia.monthly` | 15,99 € |
-| ATHX | `sub.athx.monthly` | `sub_athx` / `monthly` | `com.trainingprogline.app.sub.athx.monthly` | 15,99 € |
-| Crosstraining | `sub.crosstraining.monthly` | `sub_crosstraining` / `monthly` | `com.trainingprogline.app.sub.crosstraining.monthly` | 15,99 € |
-| Hype | `sub.hype.monthly` | `sub_hype` / `monthly` | `com.trainingprogline.app.sub.hype.monthly` | 15,99 € |
-| Hyrox | `sub.hyrox.monthly` | `sub_hyrox` / `monthly` | `com.trainingprogline.app.sub.hyrox.monthly` | 15,99 € |
+| Calistenia | `sub.calistenia.monthly` | `sub_calistenia` / `monthly` | `com.trainingprogline.calistenia.monthly` | 14,99 € |
+| ATHX | `sub.athx.monthly` | `sub_athx` / `monthly` | `com.trainingprogline.app.sub.athx.monthly.v2` | 14,99 € |
+| Crosstraining | `sub.crosstraining.monthly` | `sub_crosstraining` / `monthly` | `com.trainingprogline.cross.monthly` | 14,99 € |
+| Hype | `sub.hype.monthly` | `sub_hype` / `monthly` | `com.trainingprogline.hype.monthly` | 14,99 € |
+| Hyrox | `sub.hyrox.monthly` | `sub_hyrox` / `monthly` | `com.trainingprogline.hyrox.monthly` | 14,99 € |
 
 - **El precio lo da siempre la tienda.** La app muestra el que devuelve Google Play o el App Store, en la moneda
   del usuario; no hay precios escritos en la app. Los de la tabla son los que crean los scripts.
@@ -162,8 +162,8 @@ porque App Review compra en Sandbox.
    su nombre visible, las suscripciones, los textos en español, la disponibilidad en España y el precio. Queda a mano
    la captura para la revisión de cada suscripción: una captura de la tienda de la app en un iPhone, que solo se
    puede hacer con la build instalada desde TestFlight. La primera vez,
-   las suscripciones se envían a revisión junto con la versión 1.0.22 (sección «Compras dentro de la app y
-   suscripciones» de la versión). Subir también la build 1.0.22 a TestFlight (ver «iOS»).
+   las suscripciones se envían a revisión junto con la versión 1.0.24 (sección «Compras dentro de la app y
+   suscripciones» de la versión). La build se sube con Codemagic, flujo `ios-testflight` (ver «iOS»).
 5. **Google RTDN**: en Google Cloud, crear un tema de Pub/Sub y dar el rol «Publicador de Pub/Sub» a
    `google-play-developer-notifications@system.gserviceaccount.com`. Crear una suscripción **push** a la URL de
    `iap-google-rtdn` con autenticación OIDC: la cuenta de servicio es `GOOGLE_RTDN_SERVICE_ACCOUNT_EMAIL` y la
@@ -175,9 +175,9 @@ porque App Review compra en Sandbox.
    **y con la cuenta de demo de App Review**: si no, el revisor no verá los productos mientras estén en pruebas.
 8. **Pruebas** de las listas siguientes, hasta que `node scripts/iap-admin.mjs status` lo marque todo con ✓ (las
    pruebas manuales siguen pendientes ahí: se confirman al activar).
-9. **Publicar 1.0.22** en las dos tiendas (Android, de prueba interna a producción a mano; iOS, con el flujo
-   manual de Codemagic o desde App Store Connect).
-10. **Vender**: con 1.0.22 publicada, `node scripts/iap-admin.mjs activate --all --confirm-manual-tests`. Solo
+9. **Publicar**. Android, de prueba interna a producción a mano. iOS **1.0.24**: primero `ios-testflight`
+   (sube y no envía a revisión) y, con las 6 suscripciones marcadas en esa versión, el flujo manual `ios-app-store`.
+10. **Vender**: con la 1.0.24 publicada, `node scripts/iap-admin.mjs activate --all --confirm-manual-tests`. Solo
     entonces, si se quiere obligar a actualizar, `npm run android:require-update` y `npm run ios:require-update`.
 
 ## Pruebas en Android (Google Play)
@@ -205,7 +205,7 @@ porque App Review compra en Sandbox.
 
 1. **Sandbox**: App Store Connect → Usuarios y acceso → Sandbox → crear testers. En el iPhone, Ajustes →
    Desarrollador (o App Store) → Cuenta de Sandbox.
-2. **TestFlight**: instalar la build 1.0.22. Las compras de TestFlight usan Sandbox y no se cobran.
+2. **TestFlight**: instalar la build 1.0.24. Las compras de TestFlight usan Sandbox y no se cobran.
 3. Casos: los mismos que en Android (salvo las tarjetas de prueba, que son de Google). En Sandbox un mes dura
    5 minutos.
 4. **Reembolso**: Apple solo genera reembolsos de Sandbox desde la hoja de reembolso de StoreKit. En «Mis compras»,
@@ -218,7 +218,7 @@ porque App Review compra en Sandbox.
 
 ## Compilaciones y publicación
 
-Versión **1.0.22** (la 1.0.21 ya está publicada en el App Store y ese tren de versiones está cerrado).
+iOS **1.0.24** (Apple cerró los trenes 1.0.22 y 1.0.23; la 1.0.21 ya está publicada). Android sigue su `versionCode` en `app.json`.
 
 ### Android
 
@@ -232,19 +232,14 @@ Versión **1.0.22** (la 1.0.21 ya está publicada en el App Store y ese tren de 
 
 ### iOS
 
-- Bundle ID `com.trainingprogline.app`, `buildNumber` 1 de 1.0.22 en `app.json` (EAS usa `appVersionSource: local`).
+- Bundle ID `com.trainingprogline.app`. La versión pública es `expo.version` **1.0.24**. Codemagic sustituye `expo.ios.buildNumber` por el siguiente build de TestFlight.
 - EAS (`npm run build:ios`, perfil `production`) firma con las credenciales remotas del equipo YTW48FHX37: certificado
   y perfil de distribución válidos hasta el 10 de septiembre de 2027.
 - StoreKit no necesita entitlements: la capacidad In-App Purchase viene activada en todos los App ID.
-- Build lista: EAS `74ac8dbd-e55b-4902-90bb-71ad0d28f440` (1.0.22, build 1, distribución App Store), con todo lo
-  de esta guía, incluido el reembolso de prueba.
-- **Subirla a TestFlight** (no la envía a revisión):
-  `npx eas-cli submit --platform ios --id 74ac8dbd-e55b-4902-90bb-71ad0d28f440 --profile production`.
-  La primera vez tiene que ser interactiva: pide iniciar sesión con el Apple ID del equipo YTW48FHX37 y ofrece crear
-  y guardar en EAS una clave de la App Store Connect API. Desde entonces `eas submit --non-interactive` y
-  `npm run submit:ios` funcionan solos. Alternativa: poner una clave propia en `eas.json` (`ascApiKeyPath`,
-  `ascApiKeyIssuerId`, `ascApiKeyId`).
-- Otra vía: un push a `main` lanza `ios-testflight` en Codemagic, que usa la clave de su integración.
+- **Subir la 1.0.24 a TestFlight** (no la envía a revisión): un push a `main` lanza `ios-testflight` en Codemagic,
+  con la integración `Codemagic Training ProgLine`. No lances `ios-app-store` hasta marcar las 6 suscripciones
+  en esa versión: ese flujo la manda a revisión y, la primera vez, Apple solo acepta las suscripciones si van con ella.
+- El IPA antiguo de EAS `74ac8dbd-e55b-4902-90bb-71ad0d28f440` es la 1.0.22. Ese tren está cerrado: no lo subas.
 
 ### Codemagic (`codemagic.yaml`)
 
