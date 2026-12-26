@@ -801,10 +801,11 @@ async function decorateClasses(gymId: string, rows: Row[]): Promise<GymClass[]> 
     fetchGymClassTypes(gymId),
     (async () => {
       if (!supabase || classIds.length === 0) return [] as Row[];
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from(BOOKINGS)
         .select('class_id, status')
         .in('class_id', classIds);
+      if (error) throw new Error(friendlyError(error, 'No se pudo cargar el aforo de las clases.'));
       return (data ?? []) as Row[];
     })(),
     fetchProfileNamesByIds(
@@ -868,7 +869,19 @@ export async function fetchGymClasses(
 
   if (error) return { error: friendlyError(error, 'No se pudo cargar el horario.') };
 
-  return { data: await decorateClasses(gymId, (data ?? []) as Row[]) };
+  try {
+    return { data: await decorateClasses(gymId, (data ?? []) as Row[]) };
+  } catch (decorateError) {
+    return {
+      error: decorateError instanceof Error ? decorateError.message : 'No se pudo cargar el aforo de las clases.',
+    };
+  }
+}
+
+export function isGymClassOpenForBooking(startAt: string, now = new Date()) {
+  const start = new Date(startAt);
+  if (Number.isNaN(start.getTime())) return false;
+  return start.getTime() > now.getTime();
 }
 
 export interface GymClassInput {
@@ -1050,6 +1063,23 @@ export async function createGymBooking(input: {
 }): Promise<GymResult<GymBooking>> {
   const supabase = getSupabase();
   if (!supabase) return { error: 'Supabase no está disponible.' };
+
+  const { data: gymClass, error: classError } = await supabase
+    .from(CLASSES)
+    .select('id, start_at, status')
+    .eq('id', input.classId)
+    .eq('gym_id', input.gymId)
+    .maybeSingle();
+
+  if (classError || !gymClass) {
+    return { error: friendlyError(classError, 'No se pudo comprobar la clase.') };
+  }
+  if (gymClass.status === 'cancelled') {
+    return { error: 'Esta clase está cancelada.' };
+  }
+  if (!isGymClassOpenForBooking(gymClass.start_at as string)) {
+    return { error: 'Esta clase ya ha empezado. No se puede reservar.' };
+  }
 
   const { data, error } = await supabase
     .from(BOOKINGS)

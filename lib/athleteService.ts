@@ -3,6 +3,7 @@ import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 import { fetchTrainerAthleteAlerts } from '@/lib/trainerAthleteAlerts';
 
 const PERFIL_TABLE = 'Perfil';
+const ATHLETE_PROFILE_SELECT = 'id, name, email, nivel, objetivo, altura, peso, lesiones, created_at';
 const STAFF_ROLE_SLUGS: UserRole[] = ['entrenador', 'administrador'];
 
 function parseOptionalNumber(value: unknown): number | undefined {
@@ -33,6 +34,7 @@ function mapAthleteRow(row: Record<string, unknown>, currentProgramName?: string
     weight: parseOptionalNumber(row.peso),
     injuries: (row.lesiones as string | null) ?? undefined,
     avatarInitials: buildInitials(name),
+    registeredAt: typeof row.created_at === 'string' ? row.created_at : undefined,
     currentProgramName,
   };
 }
@@ -200,6 +202,8 @@ export async function fetchProfileNamesByIds(ids: readonly string[]): Promise<Ma
 export async function fetchAthletes(options?: {
   role?: UserRole;
   trainerId?: string;
+  /** El administrador ve en avisos también a los atletas de otros entrenadores. */
+  includeAssignedToOthers?: boolean;
 }): Promise<AthleteSummary[]> {
   if (!isSupabaseConfigured) return [];
 
@@ -214,7 +218,7 @@ export async function fetchAthletes(options?: {
 
   const { data, error } = await supabase
     .from(PERFIL_TABLE)
-    .select('id, name, email, nivel, objetivo, altura, peso, lesiones')
+    .select(ATHLETE_PROFILE_SELECT)
     .eq('id_roles', atletaRoleId)
     .order('name');
 
@@ -257,7 +261,7 @@ export async function fetchAthletes(options?: {
   if (isTrainerOnlyRole(options?.role) && options?.trainerId) {
     const assignedIds = await fetchAssignedAthleteIds(options.trainerId);
     athletes = athletes.filter((athlete) => assignedIds.has(athlete.id));
-  } else if (isAdminRole(options?.role) && options?.trainerId) {
+  } else if (isAdminRole(options?.role) && options?.trainerId && !options.includeAssignedToOthers) {
     const assignedToOthers = await fetchAthleteIdsAssignedToOtherTrainers(options.trainerId);
     athletes = athletes.filter((athlete) => !assignedToOthers.has(athlete.id));
   }
@@ -277,7 +281,7 @@ export async function fetchAthleteSummariesByIds(ids: string[]): Promise<Athlete
 
   const { data, error } = await supabase
     .from(PERFIL_TABLE)
-    .select('id, name, email, nivel, objetivo, altura, peso, lesiones')
+    .select(ATHLETE_PROFILE_SELECT)
     .eq('id_roles', atletaRoleId)
     .in('id', ids)
     .order('name');
@@ -348,6 +352,7 @@ export async function fetchAthleteById(
     supabase
       .from(PERFIL_TABLE)
       .select('id, name, email, nivel, objetivo, altura, peso, lesiones')
+      .select(ATHLETE_PROFILE_SELECT)
       .eq('id', athleteId)
       .eq('id_roles', atletaRoleId)
       .maybeSingle(),
@@ -400,7 +405,7 @@ export async function findAthleteProfileByEmail(email: string): Promise<AthleteS
 
   const { data, error } = await supabase
     .from(PERFIL_TABLE)
-    .select('id, name, email, nivel, objetivo, altura, peso, lesiones')
+    .select(ATHLETE_PROFILE_SELECT)
     .eq('id_roles', atletaRoleId)
     .ilike('email', normalized)
     .maybeSingle();
@@ -421,7 +426,7 @@ export async function fetchNonAthleteProfiles(profileIds: string[]): Promise<Ath
 
   const { data, error } = await supabase
     .from(PERFIL_TABLE)
-    .select('id, name, email, nivel, objetivo, altura, peso, lesiones, roles(slug)')
+    .select('id, name, email, nivel, objetivo, altura, peso, lesiones, created_at, roles(slug)')
     .in('id', profileIds);
 
   if (error || !data) return [];
@@ -499,17 +504,18 @@ export async function fetchTeamStaffProfiles(): Promise<AthleteSummary[]> {
 
   const { data, error } = await supabase
     .from(PERFIL_TABLE)
-    .select('id, name, email, nivel, objetivo, altura, peso, lesiones, id_roles')
+    .select('id, name, email, nivel, objetivo, altura, peso, lesiones, created_at, id_roles')
     .in('id_roles', staffRoleIds)
     .order('name');
 
   if (error || !data) return [];
 
-  return data.map((row) => {
+  return data.flatMap((row) => {
     const roleSlug = [...roleIdBySlug.entries()].find(([, id]) => id === row.id_roles)?.[0];
-    return {
+    if (roleSlug !== 'entrenador' && roleSlug !== 'administrador') return [];
+    return [{
       ...mapAthleteRow(row),
       role: roleSlug,
-    };
+    }];
   });
 }

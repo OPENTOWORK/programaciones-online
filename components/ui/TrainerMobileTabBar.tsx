@@ -61,7 +61,9 @@ export function TrainerMobileTabBar() {
       icon: 'chat',
       badge: chatUnread,
       match: (path) =>
-        path.startsWith('/trainer/chats') || path.startsWith('/trainer/chat/'),
+        path.startsWith('/trainer/chats') ||
+        path.startsWith('/trainer/chat/') ||
+        path.startsWith('/trainer/group-chat/'),
     },
     {
       href: '/tabs/profile',

@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
+import { SessionSheetView } from '@/components/program/SessionSheetView';
 import { SessionWorkoutView } from '@/components/workout/SessionWorkoutView';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -10,6 +11,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { colors, spacing, typography } from '@/constants/theme';
 import { useExerciseVideos } from '@/hooks/useExerciseVideos';
 import { formatDayLabel, parseSchedulePreviewItemKey } from '@/lib/programSchedulePreview';
+import { sessionSheetFromSource } from '@/lib/sessionSheet';
 import { safeGoBack } from '@/lib/navigation';
 import { normalizeRouteParam } from '@/lib/routeParams';
 import { formatDateParam, openTrainerPreviewDay } from '@/lib/sessionNavigation';
@@ -101,6 +103,21 @@ export default function TrainerPreviewSessionScreen() {
           Así verá el atleta esta sesión. No se guardan marcas ni sensaciones desde aquí.
         </Text>
       </Card>
+
+      {(() => {
+        const sheet = sessionSheetFromSource({
+          programName: previewState.planTitle || previewState.program.name,
+          title: workout.name,
+          dateLabel: scheduledDateLabel,
+          duration: workout.estimatedDuration,
+          warmup: workout.warmup,
+          main: workout.main,
+          core: workout.core,
+          cooldown: workout.cooldown,
+          exercises: workout.exercises,
+        });
+        return sheet ? <SessionSheetView sheet={sheet} /> : null;
+      })()}
 
       <SessionWorkoutView
         workout={workout}

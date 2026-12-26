@@ -133,7 +133,7 @@
         "android.permission.READ_MEDIA_VIDEO"
       ],
       "adaptiveIcon": {
-        "backgroundColor": "#1B1B1D",
+        "backgroundColor": "#000000",
         "backgroundImage": "./assets/android-icon-background.png",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -144,7 +144,7 @@
       "bundler": "metro",
       "output": "single",
       "lang": "es",
-      "themeColor": "#0F1419",
+      "themeColor": "#FFFFFF",
       "description": "Entrenamientos y programaciones personalizadas de Training ProgLine.",
       "favicon": "./assets/favicon.png"
     },
@@ -165,9 +165,9 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 160,
+          "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#0F1419"
+          "backgroundColor": "#000000"
         }
       ],
       [

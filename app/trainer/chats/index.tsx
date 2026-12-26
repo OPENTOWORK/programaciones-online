@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 
+import { NamedGroupChatThread } from '@/components/chat/NamedGroupChatThread';
 import { TrainerBroadcastModal } from '@/components/trainer/TrainerBroadcastModal';
 import { TrainerChatPanel } from '@/components/trainer/TrainerChatPanel';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -18,8 +19,10 @@ import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
 import { borderRadius, colors, spacing, typography, withAlpha } from '@/constants/theme';
 import { useAthlete, useAthletes } from '@/hooks/useAthletes';
 import { useChatComposer } from '@/hooks/useChatComposer';
+import { useAuth } from '@/hooks/useAuth';
 import { useCanManageAthleteChat } from '@/hooks/useCanManageAthleteChat';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
+import { useNamedGroupChats } from '@/hooks/useNamedGroupChats';
 import { useTrainerBroadcast } from '@/hooks/useTrainerBroadcast';
 import {
   trainerConversationUnread,
@@ -30,6 +33,7 @@ import { useTrainerDesktopWebLayout, useTrainerMobileLayout } from '@/hooks/useT
 import { useTrainerMessages } from '@/hooks/useTrainerMessages';
 import { useTrainerNotifications } from '@/hooks/useTrainerNotifications';
 import { getFeedbackChatHref } from '@/lib/navigation';
+import type { NamedGroupChatPreview } from '@/lib/namedGroupChatService';
 
 function formatChatTime(iso?: string) {
   if (!iso) return '';
@@ -55,6 +59,70 @@ function previewCopy(conversation: TrainerChatConversation) {
     return conversation.preview ? 'Adjunto' : 'Empieza la conversación';
   }
   return conversation.preview?.lastSender === 'trainer' ? `Tú: ${text}` : text;
+}
+
+function groupInitials(name: string) {
+  return name
+    .split(' ')
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+function groupPreviewCopy(group: NamedGroupChatPreview, currentUserId?: string) {
+  const text = group.lastText?.trim();
+  if (!text) return 'Empieza la conversación';
+  return group.lastAuthorId === currentUserId ? `Tú: ${text}` : text;
+}
+
+function GroupConversationRow({
+  group,
+  selected = false,
+  currentUserId,
+  onPress,
+}: {
+  group: NamedGroupChatPreview;
+  selected?: boolean;
+  currentUserId?: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Chat de grupo ${group.name}`}
+      style={({ pressed }) => [
+        styles.row,
+        selected && styles.rowSelected,
+        pressed && styles.rowPressed,
+      ]}
+    >
+      <View style={styles.avatar}>
+        <Text style={styles.avatarText}>{groupInitials(group.name)}</Text>
+      </View>
+      <View style={styles.rowCopy}>
+        <View style={styles.rowTop}>
+          <Text style={styles.rowName} numberOfLines={1}>
+            {group.name}
+          </Text>
+          <Text style={[styles.rowTime, group.unread > 0 && styles.rowTimeUnread]}>
+            {formatChatTime(group.lastAt)}
+          </Text>
+        </View>
+        <View style={styles.rowBottom}>
+          <Text style={[styles.rowPreview, group.unread > 0 && styles.rowPreviewUnread]} numberOfLines={1}>
+            {groupPreviewCopy(group, currentUserId)}
+          </Text>
+          {group.unread > 0 ? (
+            <View style={styles.unreadBadge}>
+              <Text style={styles.unreadText}>{group.unread > 99 ? '99+' : group.unread}</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </Pressable>
+  );
 }
 
 function ConversationRow({
@@ -178,12 +246,15 @@ function SelectedAthleteChat({
 
 export default function TrainerChatsScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ athleteId?: string | string[] }>();
+  const params = useLocalSearchParams<{ athleteId?: string | string[]; groupId?: string | string[] }>();
   const selectedAthleteId = Array.isArray(params.athleteId) ? params.athleteId[0] : params.athleteId;
+  const selectedGroupId = Array.isArray(params.groupId) ? params.groupId[0] : params.groupId;
   const isDesktopTrainer = useTrainerDesktopWebLayout();
   const isMobileLayout = useTrainerMobileLayout();
   const isSplitLayout = isDesktopTrainer && !isMobileLayout;
   const { conversations, isLoading, error, refresh, patchPreviewUnread } = useTrainerChatInbox();
+  const { groups, isLoading: groupsLoading, refresh: refreshGroups } = useNamedGroupChats();
+  const { user } = useAuth();
   const { athletes } = useAthletes();
   const [query, setQuery] = useState('');
   const [onlyUnread, setOnlyUnread] = useState(false);
@@ -192,9 +263,19 @@ export default function TrainerChatsScreen() {
 
   const unreadCount = useMemo(
     () =>
-      conversations.filter((conversation) => trainerConversationUnread(conversation) > 0).length,
-    [conversations],
+      conversations.filter((conversation) => trainerConversationUnread(conversation) > 0).length +
+      groups.filter((group) => group.unread > 0).length,
+    [conversations, groups],
   );
+
+  const filteredGroups = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return groups.filter((group) => {
+      if (onlyUnread && group.unread === 0) return false;
+      if (!needle) return true;
+      return group.name.toLowerCase().includes(needle);
+    });
+  }, [groups, onlyUnread, query]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -216,9 +297,22 @@ export default function TrainerChatsScreen() {
     router.push({ pathname: '/trainer/chat/[id]', params: { id: athleteId } });
   };
 
+  const openGroupChat = (groupId: string) => {
+    if (isSplitLayout) {
+      router.replace({ pathname: '/trainer/chats', params: { groupId } });
+      return;
+    }
+    router.push({ pathname: '/trainer/group-chat/[id]', params: { id: groupId } });
+  };
+
   const selectedAthlete = useMemo(
     () => conversations.find((item) => item.athlete.id === selectedAthleteId)?.athlete,
     [conversations, selectedAthleteId],
+  );
+
+  const selectedGroup = useMemo(
+    () => groups.find((group) => group.id === selectedGroupId),
+    [groups, selectedGroupId],
   );
 
   const openBroadcast = () => {
@@ -258,7 +352,7 @@ export default function TrainerChatsScreen() {
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Buscar atleta"
+              placeholder="Buscar chat"
               placeholderTextColor={colors.textMuted}
               style={styles.searchInput}
             />
@@ -281,7 +375,7 @@ export default function TrainerChatsScreen() {
               ]}
             >
               <Text style={[styles.filterChipText, !onlyUnread && styles.filterChipTextActive]}>
-                Todos · {conversations.length}
+                Todos · {conversations.length + groups.length}
               </Text>
             </Pressable>
             <Pressable
@@ -300,11 +394,11 @@ export default function TrainerChatsScreen() {
             </Pressable>
           </View>
 
-          {isLoading ? (
+          {isLoading || groupsLoading ? (
             <ActivityIndicator color={colors.accent} style={styles.loader} />
           ) : error ? (
             <Text style={styles.error}>{error}</Text>
-          ) : filtered.length === 0 ? (
+          ) : filtered.length === 0 && filteredGroups.length === 0 ? (
             <Card style={styles.emptyCard}>
               <Text style={styles.emptyTitle}>
                 {query.trim() || onlyUnread ? 'Sin coincidencias' : 'Todavía no hay chats'}
@@ -319,6 +413,15 @@ export default function TrainerChatsScreen() {
             </Card>
           ) : (
             <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+              {filteredGroups.map((group) => (
+                <GroupConversationRow
+                  key={group.id}
+                  group={group}
+                  currentUserId={user?.id}
+                  selected={isSplitLayout && selectedGroupId === group.id}
+                  onPress={() => openGroupChat(group.id)}
+                />
+              ))}
               {filtered.map((conversation) => (
                 <ConversationRow
                   key={conversation.athlete.id}
@@ -333,7 +436,9 @@ export default function TrainerChatsScreen() {
 
         {isSplitLayout ? (
           <View style={styles.thread}>
-            {selectedAthlete ? (
+            {selectedGroup ? (
+              <NamedGroupChatThread key={selectedGroup.id} groupId={selectedGroup.id} />
+            ) : selectedAthlete ? (
               <SelectedAthleteChat
                 key={selectedAthlete.id}
                 athleteId={selectedAthlete.id}
@@ -344,7 +449,7 @@ export default function TrainerChatsScreen() {
                 <AppIcon name="chat" size={28} color={colors.textMuted} outlined />
                 <Text style={styles.threadEmptyTitle}>Selecciona un chat</Text>
                 <Text style={styles.threadEmptyText}>
-                  Elige un atleta a la izquierda para ver la conversación.
+                  Elige un chat a la izquierda para ver la conversación.
                 </Text>
               </View>
             )}
@@ -362,7 +467,10 @@ export default function TrainerChatsScreen() {
         onClose={() => setBroadcastOpen(false)}
         onSend={(recipients, template) => {
           void broadcast.send(recipients, template).then((result) => {
-            if (result && result.failed.length === 0) void refresh();
+            if (result && result.failed.length === 0) {
+              void refresh();
+              void refreshGroups();
+            }
           });
         }}
       />

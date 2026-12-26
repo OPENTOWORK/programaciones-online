@@ -79,6 +79,10 @@ export function AppShell({ children }: AppShellProps) {
     return <>{children}</>;
   }
 
+  if (pathname.startsWith('/preview/session-sheet')) {
+    return <>{children}</>;
+  }
+
   if (isGymPanel && !isAuthRoute(segments)) {
     return <GymShell>{children}</GymShell>;
   }

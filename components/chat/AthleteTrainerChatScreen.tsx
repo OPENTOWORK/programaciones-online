@@ -11,6 +11,7 @@ import { useAppointments } from '@/hooks/useAppointments';
 import { useAthleteIntakeForm } from '@/hooks/useAthleteIntakeForm';
 import { useMyAthletePlans } from '@/hooks/useAthletePlans';
 import { useAuth } from '@/hooks/useAuth';
+import { useNamedGroupChats } from '@/hooks/useNamedGroupChats';
 import { useChatComposer } from '@/hooks/useChatComposer';
 import { useTrainerMessages } from '@/hooks/useTrainerMessages';
 import { isTrainerOnlyRole } from '@/lib/athleteService';
@@ -37,6 +38,7 @@ export function AthleteTrainerChatScreen() {
   const hideIntakeReminder = isTrainerOnlyRole(user?.role);
   const { prefill } = useLocalSearchParams<{ prefill?: string | string[] }>();
   const { messages, isEmpty, sendMessage } = useTrainerMessages();
+  const { groups } = useNamedGroupChats();
   const { isComplete: intakeComplete, isLoading: intakeLoading, defaultTemplateId } = useAthleteIntakeForm();
   const { plans: personalizedPlans } = useMyAthletePlans('personalized');
   const { create: createAppointment } = useAppointments();
@@ -126,6 +128,34 @@ export function AthleteTrainerChatScreen() {
           </Pressable>
         ) : null}
 
+        {groups.length > 0 ? (
+          <View style={styles.groupList}>
+            {groups.map((group) => (
+              <Pressable
+                key={group.id}
+                onPress={() => router.push({ pathname: '/group-chat/[id]', params: { id: group.id } })}
+                accessibilityRole="button"
+                accessibilityLabel={`Chat de grupo ${group.name}`}
+                style={({ pressed }) => [styles.groupRow, pressed && styles.slotButtonPressed]}
+              >
+                <View style={styles.groupCopy}>
+                  <Text style={styles.groupName}>{group.name}</Text>
+                  <Text style={styles.groupMeta} numberOfLines={1}>
+                    {group.lastText?.trim()
+                      ? group.lastText
+                      : `${group.memberCount} miembros · Chat de grupo`}
+                  </Text>
+                </View>
+                {group.unread > 0 ? (
+                  <View style={styles.groupUnread}>
+                    <Text style={styles.groupUnreadText}>{group.unread > 99 ? '99+' : group.unread}</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
         {lastTrainerMsg ? (
           <Card style={styles.lastMsg}>
             <Text style={styles.lastLabel}>Último mensaje del entrenador</Text>
@@ -195,6 +225,50 @@ const styles = StyleSheet.create({
   },
   intakeBannerTitle: { ...typography.body, color: colors.text, fontWeight: '700' },
   intakeBannerText: { ...typography.bodySmall, color: colors.textSecondary, marginTop: spacing.xs, lineHeight: 20 },
+  groupList: {
+    gap: spacing.xs,
+    marginBottom: spacing.md,
+  },
+  groupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    backgroundColor: withAlpha(colors.accent, '10'),
+  },
+  groupCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  groupName: {
+    ...typography.body,
+    color: colors.text,
+    fontWeight: '700',
+  },
+  groupMeta: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  groupUnread: {
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    backgroundColor: colors.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  groupUnreadText: {
+    ...typography.caption,
+    color: colors.white,
+    fontWeight: '700',
+    fontSize: 11,
+  },
   lastMsg: { marginBottom: spacing.md },
   lastLabel: { ...typography.caption, color: colors.accent, fontWeight: '700', marginBottom: spacing.xs },
   lastText: { ...typography.body, color: colors.textSecondary },

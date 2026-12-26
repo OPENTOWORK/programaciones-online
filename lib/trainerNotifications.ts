@@ -7,6 +7,7 @@ import {
 import { readPersistedRecord, writePersistedRecord } from '@/lib/localUserDataStorage';
 import { getTrainerAthleteDetailsHref, getTrainerAthleteProfileHref } from '@/lib/navigation';
 import type { AlertSource } from '@/lib/trainerAthleteAlerts';
+import { REST_DAY_SESSION_NAME } from '@/lib/trainerSessionDraft';
 import type { Appointment, AthleteSummary } from '@/lib/types';
 
 export type TrainerNotificationKind = AlertSource | 'appointment';
@@ -19,6 +20,7 @@ export interface TrainerNotification {
   href: Href;
   athleteId?: string;
   alertSource?: AlertSource;
+  restDay?: boolean;
   done?: boolean;
   doneAt?: string;
   occurredAt?: string;
@@ -36,10 +38,23 @@ function formatShortDate(iso?: string) {
   return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 }
 
-export function trainerNotificationActionLabel(kind: TrainerNotificationKind): string | null {
+export function trainerNotificationActionLabel(
+  kind: TrainerNotificationKind,
+  restDay = false,
+): string | null {
   if (kind === 'chat') return 'Ver mensaje';
-  if (kind === 'sessions') return 'Ver entrenamiento';
+  if (kind === 'sessions') return restDay ? 'Ver registro' : 'Ver entrenamiento';
   return null;
+}
+
+export function isRestDayLogName(name?: string) {
+  const normalized = name?.trim().toLowerCase() ?? '';
+  if (!normalized) return false;
+  return (
+    normalized === REST_DAY_SESSION_NAME.toLowerCase() ||
+    normalized.includes('descanso') ||
+    normalized.includes('rest day')
+  );
 }
 
 export function formatNotificationWhen(iso?: string) {
@@ -105,7 +120,7 @@ export function upsertDismissedNotifications(
 
 function pendingCopy(item: TrainerNotification) {
   if (item.kind === 'chat') return 'Mensaje por revisar';
-  if (item.kind === 'sessions') return 'Entreno por revisar';
+  if (item.kind === 'sessions') return item.restDay ? 'Descanso por revisar' : 'Entreno por revisar';
   if (item.kind === 'intake') return 'Formulario por revisar';
   return item.subtitle;
 }
@@ -174,15 +189,20 @@ export function buildTrainerNotifications(input: {
     if (sessionActivity > 0 || alerts.sessionCount > 0) {
       const pending = alerts.sessionCount > 0;
       const when = formatShortDate(alerts.lastSessionAt);
+      const restDay = isRestDayLogName(alerts.lastSessionName);
       items.push({
         id: `sessions-${athlete.id}`,
         kind: 'sessions',
-        title: `${athlete.name} registró un entreno`,
+        title: restDay
+          ? `${athlete.name} registró un día de descanso`
+          : `${athlete.name} registró un entreno`,
         subtitle: pending
           ? `${alerts.sessionCount} registro${alerts.sessionCount === 1 ? '' : 's'} nuevo${alerts.sessionCount === 1 ? '' : 's'} para revisar`
           : when
-            ? `Entreno revisado · ${when}`
-            : 'Entreno revisado',
+            ? `${restDay ? 'Descanso' : 'Entreno'} revisado · ${when}`
+            : restDay
+              ? 'Descanso revisado'
+              : 'Entreno revisado',
         href: alerts.lastSessionLogId
           ? {
               pathname: '/trainer/athlete/[id]/log/[logId]',
@@ -191,6 +211,7 @@ export function buildTrainerNotifications(input: {
           : getTrainerAthleteDetailsHref(athlete.id),
         athleteId: athlete.id,
         alertSource: 'sessions',
+        restDay,
         done: !pending,
         occurredAt: alerts.lastSessionAt,
       });

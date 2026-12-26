@@ -18,6 +18,7 @@ type ChatComposerState = ReturnType<typeof useChatComposer>;
 interface TrainerChatPanelProps {
   title?: string;
   subtitle?: string;
+  onSubtitlePress?: () => void;
   emptyTitle: string;
   emptyText: string;
   messages: TrainerMessage[];
@@ -46,6 +47,7 @@ function formatRecordingTimer(millis: number) {
 export function TrainerChatPanel({
   title,
   subtitle,
+  onSubtitlePress,
   emptyTitle,
   emptyText,
   messages,
@@ -88,7 +90,19 @@ export function TrainerChatPanel({
       {title ? (
         <View style={styles.header}>
           <Text style={styles.title}>{title}</Text>
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          {subtitle ? (
+            onSubtitlePress ? (
+              <Pressable
+                onPress={onSubtitlePress}
+                accessibilityRole="button"
+                accessibilityLabel={subtitle}
+              >
+                <Text style={[styles.subtitle, styles.subtitleLink]}>{subtitle}</Text>
+              </Pressable>
+            ) : (
+              <Text style={styles.subtitle}>{subtitle}</Text>
+            )
+          ) : null}
         </View>
       ) : null}
 
@@ -231,6 +245,7 @@ const styles = StyleSheet.create({
   header: { marginBottom: spacing.md },
   title: { ...typography.h3, color: colors.text },
   subtitle: { ...typography.bodySmall, color: colors.textSecondary, marginTop: 4 },
+  subtitleLink: { color: colors.accent, fontWeight: '700' },
   chatArea: {
     flex: 1,
     position: 'relative',

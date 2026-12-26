@@ -46,7 +46,7 @@ import {
 import { useAppNavigation } from '@/hooks/useAppNavigation';
 import { useAthletePreviewMode } from '@/hooks/useAthletePreviewMode';
 import { useTrainerMobilePreviewMode } from '@/hooks/useTrainerMobilePreview';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 function serviceCategoryToPlanType(
@@ -121,6 +121,7 @@ interface PlanCategoryContentProps {
   planId: string;
   plan: Plan;
   standardVenue?: StandardVenueId;
+  requestPlan?: boolean;
 }
 
 function CatalogIntro() {
@@ -132,7 +133,7 @@ function CatalogIntro() {
   );
 }
 
-export function PlanCategoryContent({ planId, plan, standardVenue }: PlanCategoryContentProps) {
+export function PlanCategoryContent({ planId, plan, standardVenue, requestPlan = false }: PlanCategoryContentProps) {
   const router = useAppNavigation();
   const preview = useAthletePreviewMode();
   const trainerPreview = useTrainerMobilePreviewMode();
@@ -274,6 +275,20 @@ export function PlanCategoryContent({ planId, plan, standardVenue }: PlanCategor
 
     openTrainerChat(prefill);
   };
+
+  const requestedPlan = useRef(false);
+  useEffect(() => {
+    if (!requestPlan || requestedPlan.current || !useAthleteView || athletePlansLoading) return;
+    if (!servicePlanContent || myAthletePlans.length > 0) return;
+    requestedPlan.current = true;
+    openServicePlanRequest(servicePlanContent.prefill, servicePlanContent.title);
+  }, [
+    athletePlansLoading,
+    myAthletePlans.length,
+    requestPlan,
+    servicePlanContent,
+    useAthleteView,
+  ]);
 
   const servicePages: ServicePageItem[] = [];
   if (

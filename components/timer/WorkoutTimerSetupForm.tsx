@@ -101,6 +101,19 @@ export function WorkoutTimerSetupForm({
         />
       ) : null}
 
+      {settings.mode === 'emom' ? (
+        <Input
+          label="Cada (min)"
+          value={durationMinutesFromSettings(settings.emomIntervalSeconds)}
+          onChangeText={(value) =>
+            onChange({
+              emomIntervalSeconds: parseDurationMinutes(value, settings.emomIntervalSeconds / 60),
+            })
+          }
+          keyboardType="number-pad"
+        />
+      ) : null}
+
       {showTabataConfig ? (
         <View style={styles.tabataGrid}>
           <View style={styles.tabataField}>

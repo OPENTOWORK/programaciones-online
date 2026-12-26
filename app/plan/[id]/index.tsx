@@ -10,8 +10,9 @@ import { isPlanCategoryAllowedForCededAthlete } from '@/lib/programService';
 import { normalizeRouteParam } from '@/lib/routeParams';
 
 export default function PlanCategoryScreen() {
-  const params = useLocalSearchParams<{ id?: string | string[] }>();
+  const params = useLocalSearchParams<{ id?: string | string[]; request?: string | string[] }>();
   const planId = normalizeRouteParam(params.id) ?? '';
+  const requestPlan = normalizeRouteParam(params.request) === '1';
   const { isCeded: isCededAthlete } = useAthleteCededAccess();
   const { plans, isLoading, error } = usePrograms();
   const plan = plans.find((item) => item.id === planId);
@@ -43,7 +44,7 @@ export default function PlanCategoryScreen() {
   return (
     <>
       <Stack.Screen options={{ title: plan.label }} />
-      <PlanCategoryContent planId={planId} plan={plan} />
+      <PlanCategoryContent planId={planId} plan={plan} requestPlan={requestPlan} />
     </>
   );
 }

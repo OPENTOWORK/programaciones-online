@@ -78,18 +78,20 @@ begin
 
   athlete_name := coalesce(new.raw_user_meta_data->>'name', 'Usuario');
 
-  insert into public."Perfil" (id, name, email, id_roles)
+  insert into public."Perfil" (id, name, email, id_roles, created_at)
   values (
     new.id,
     athlete_name,
     new.email,
-    atleta_role_id
+    atleta_role_id,
+    coalesce(new.created_at, now())
   )
   on conflict (id) do update
   set
     name = excluded.name,
     email = excluded.email,
-    id_roles = coalesce(public."Perfil".id_roles, excluded.id_roles);
+    id_roles = coalesce(public."Perfil".id_roles, excluded.id_roles),
+    created_at = coalesce(public."Perfil".created_at, excluded.created_at);
 
   -- El mensaje de bienvenida nunca debe impedir que se complete un registro.
   begin

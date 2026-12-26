@@ -1,8 +1,9 @@
 import { useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ClientStatusBadge } from '@/components/trainer/ClientStatusBadge';
+import { ActionSheetModal, type ActionSheetAction } from '@/components/ui/ActionSheetModal';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { SkeletonBlock } from '@/components/ui/SkeletonBlock';
 import { borderRadius, colors, spacing, typography, withAlpha } from '@/constants/theme';
@@ -10,7 +11,12 @@ import type { AppIconName } from '@/constants/icons';
 import { getTrainerAthleteDetailsHref } from '@/lib/navigation';
 import { formatPlanDateDisplay } from '@/lib/planValidity';
 import { pendingAlertSources } from '@/lib/trainerAthleteAlerts';
-import type { TrainerClientRow, TrainerClientStatus } from '@/lib/trainerOverview';
+import {
+  TRAINER_CLIENT_STATUS_LABELS,
+  type TrainerClientRow,
+  type TrainerClientStatus,
+} from '@/lib/trainerOverview';
+import type { AthleteSummary } from '@/lib/types';
 
 type ClientFilter = 'all' | 'active' | 'no_plan' | 'ending_soon' | 'ended';
 
@@ -46,6 +52,139 @@ function formatValidUntil(client: TrainerClientRow) {
 function formatValidFrom(client: TrainerClientRow) {
   if (!client.validFrom) return '—';
   return formatPlanDateDisplay(client.validFrom) || '—';
+}
+
+function formatRegisteredAt(iso?: string) {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${day}/${month}/${date.getFullYear()}`;
+}
+
+type SortKey =
+  | 'client'
+  | 'alerts'
+  | 'status'
+  | 'program'
+  | 'trainer'
+  | 'registered'
+  | 'start'
+  | 'end'
+  | 'lastWorkout';
+
+type SortDirection = 'asc' | 'desc';
+
+const TEXT_SORT = { sensitivity: 'base', numeric: true } as const;
+
+function compareText(left: string, right: string) {
+  return left.localeCompare(right, 'es', TEXT_SORT);
+}
+
+function compareOptionalText(left: string, right: string, direction: SortDirection) {
+  const leftEmpty = !left || left === '—';
+  const rightEmpty = !right || right === '—';
+  if (leftEmpty && rightEmpty) return 0;
+  if (leftEmpty) return 1;
+  if (rightEmpty) return -1;
+  const result = compareText(left, right);
+  return direction === 'asc' ? result : -result;
+}
+
+function compareOptionalTime(left: number | null, right: number | null, direction: SortDirection) {
+  if (left === null && right === null) return 0;
+  if (left === null) return 1;
+  if (right === null) return -1;
+  const result = left - right;
+  return direction === 'asc' ? result : -result;
+}
+
+function dateTime(value?: string | null) {
+  if (!value) return null;
+  const iso = value.length === 10 ? `${value}T12:00:00` : value;
+  const time = new Date(iso).getTime();
+  return Number.isNaN(time) ? null : time;
+}
+
+function endSortTime(client: TrainerClientRow) {
+  if (client.status === 'no_plan') return null;
+  if (client.validUntil === null || client.validUntil === undefined) {
+    return new Date('9999-12-31T12:00:00').getTime();
+  }
+  return dateTime(client.validUntil);
+}
+
+function compareClients(
+  left: TrainerClientRow,
+  right: TrainerClientRow,
+  key: SortKey,
+  direction: SortDirection,
+) {
+  let result = 0;
+
+  if (key === 'client') {
+    result = compareOptionalText(left.athlete.name, right.athlete.name, direction);
+    if (result === 0) result = compareOptionalText(left.athlete.email, right.athlete.email, direction);
+  } else if (key === 'alerts') {
+    result = left.pendingAlerts - right.pendingAlerts;
+    if (direction === 'desc') result = -result;
+  } else if (key === 'status') {
+    result = compareOptionalText(
+      TRAINER_CLIENT_STATUS_LABELS[left.status],
+      TRAINER_CLIENT_STATUS_LABELS[right.status],
+      direction,
+    );
+  } else if (key === 'program') {
+    result = compareOptionalText(left.planTitle ?? '', right.planTitle ?? '', direction);
+  } else if (key === 'trainer') {
+    result = compareOptionalText(left.assignedTrainerName ?? '', right.assignedTrainerName ?? '', direction);
+  } else if (key === 'registered') {
+    result = compareOptionalTime(dateTime(left.athlete.registeredAt), dateTime(right.athlete.registeredAt), direction);
+  } else if (key === 'start') {
+    result = compareOptionalTime(dateTime(left.validFrom), dateTime(right.validFrom), direction);
+  } else if (key === 'end') {
+    result = compareOptionalTime(endSortTime(left), endSortTime(right), direction);
+  } else {
+    result = compareOptionalTime(dateTime(left.lastWorkoutDate), dateTime(right.lastWorkoutDate), direction);
+  }
+
+  if (result !== 0) return result;
+  return compareText(left.athlete.name, right.athlete.name);
+}
+
+function SortHeader({
+  label,
+  column,
+  sortKey,
+  direction,
+  style,
+  onPress,
+}: {
+  label: string;
+  column: SortKey;
+  sortKey: SortKey | null;
+  direction: SortDirection;
+  style: StyleProp<ViewStyle>;
+  onPress: (column: SortKey) => void;
+}) {
+  const active = sortKey === column;
+  const marker = active ? (direction === 'asc' ? ' ↑' : ' ↓') : '';
+
+  return (
+    <Pressable
+      onPress={() => onPress(column)}
+      accessibilityRole="button"
+      accessibilityLabel={`Ordenar por ${label}`}
+      accessibilityState={{ selected: active }}
+      style={({ pressed }) => [style, styles.sortHeader, pressed && styles.sortHeaderPressed]}
+    >
+      <Text style={[styles.headerCell, active && styles.headerCellActive]} numberOfLines={1}>
+        {label}
+        {marker}
+      </Text>
+    </Pressable>
+  );
 }
 
 function clientAlertHref(client: TrainerClientRow): Href {
@@ -96,6 +235,9 @@ export function TrainerClientsTable({
   clients,
   loading = false,
   wide,
+  staff = [],
+  canAssignTrainer = false,
+  onAssignTrainer,
   onOpenClient,
   onOpenClientDetails,
   onOpenClientCalendar,
@@ -103,6 +245,9 @@ export function TrainerClientsTable({
   clients: readonly TrainerClientRow[];
   loading?: boolean;
   wide: boolean;
+  staff?: readonly AthleteSummary[];
+  canAssignTrainer?: boolean;
+  onAssignTrainer?: (athleteId: string, staffId: string) => Promise<string | undefined>;
   onOpenClient: (athleteId: string) => void;
   onOpenClientDetails?: (athleteId: string) => void;
   onOpenClientCalendar?: (athleteId: string) => void;
@@ -115,6 +260,48 @@ export function TrainerClientsTable({
   };
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ClientFilter>('all');
+  const [sortKey, setSortKey] = useState<SortKey | null>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+  const [assigningClient, setAssigningClient] = useState<TrainerClientRow | null>(null);
+  const [assignError, setAssignError] = useState<string | null>(null);
+  const [assigning, setAssigning] = useState(false);
+
+  const staffActions: ActionSheetAction[] = assigningClient
+    ? staff
+        .filter((member) => member.role === 'entrenador' || member.role === 'administrador')
+        .map((member) => ({
+        key: member.id,
+        label: `${member.name} · ${member.role === 'administrador' ? 'Administrador' : 'Entrenador'}`,
+        disabled: assigning || member.id === assigningClient.assignedTrainerId,
+        onPress: () => {
+          const athleteId = assigningClient.athlete.id;
+          setAssigning(true);
+          setAssignError(null);
+          void onAssignTrainer?.(athleteId, member.id)
+            .then((error) => {
+              setAssigning(false);
+              if (error) {
+                setAssignError(error);
+                return;
+              }
+              setAssigningClient(null);
+            })
+            .catch(() => {
+              setAssigning(false);
+              setAssignError('No se pudo asignar el entrenador.');
+            });
+        },
+      }))
+    : [];
+
+  const toggleSort = (column: SortKey) => {
+    if (sortKey === column) {
+      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+    setSortKey(column);
+    setSortDirection('asc');
+  };
 
   const counts = useMemo(() => {
     const result: Record<ClientFilter, number> = {
@@ -138,7 +325,7 @@ export function TrainerClientsTable({
   const visible = useMemo(() => {
     const normalized = query.trim().toLowerCase();
 
-    return clients.filter((client) => {
+    const filtered = clients.filter((client) => {
       if (!matchesFilter(client, filter)) return false;
       if (!normalized) return true;
       return (
@@ -146,30 +333,51 @@ export function TrainerClientsTable({
         client.athlete.email.toLowerCase().includes(normalized)
       );
     });
-  }, [clients, filter, query]);
+
+    if (!sortKey) return filtered;
+    return [...filtered].sort((left, right) => compareClients(left, right, sortKey, sortDirection));
+  }, [clients, filter, query, sortDirection, sortKey]);
+
+  const assignSheet = (
+    <ActionSheetModal
+      visible={Boolean(assigningClient)}
+      title={assigningClient ? `Entrenador de ${assigningClient.athlete.name}` : 'Entrenador'}
+      subtitle="Elige un entrenador o un administrador"
+      actions={staffActions}
+      onClose={() => {
+        if (!assigning) setAssigningClient(null);
+      }}
+    />
+  );
 
   if (loading) {
     return (
-      <View style={styles.skeletonList}>
-        {[0, 1, 2].map((index) => (
-          <View key={index} style={styles.skeletonRow}>
-            <SkeletonBlock height={32} width={32} radius={borderRadius.full} />
-            <View style={styles.flex}>
-              <SkeletonBlock height={14} width="34%" />
-              <SkeletonBlock height={12} width="52%" style={styles.skeletonSpacer} />
+      <View style={styles.wrap}>
+        <View style={styles.skeletonList}>
+          {[0, 1, 2].map((index) => (
+            <View key={index} style={styles.skeletonRow}>
+              <SkeletonBlock height={32} width={32} radius={borderRadius.full} />
+              <View style={styles.flex}>
+                <SkeletonBlock height={14} width="34%" />
+                <SkeletonBlock height={12} width="52%" style={styles.skeletonSpacer} />
+              </View>
+              <SkeletonBlock height={20} width={84} radius={borderRadius.full} />
             </View>
-            <SkeletonBlock height={20} width={84} radius={borderRadius.full} />
-          </View>
-        ))}
+          ))}
+        </View>
+        {assignSheet}
       </View>
     );
   }
 
   if (clients.length === 0) {
     return (
-      <Text style={styles.emptyText}>
-        Este entrenador todavía no tiene clientes asignados en el tablero.
-      </Text>
+      <View style={styles.wrap}>
+        <Text style={styles.emptyText}>
+          Este entrenador todavía no tiene clientes asignados en el tablero.
+        </Text>
+        {assignSheet}
+      </View>
     );
   }
 
@@ -222,13 +430,15 @@ export function TrainerClientsTable({
       {wide ? (
         <View style={styles.table}>
           <View style={styles.headerRow}>
-            <Text style={[styles.headerCell, styles.colClient]}>Cliente</Text>
-            <Text style={[styles.headerCell, styles.colAlerts]}>Alertas</Text>
-            <Text style={[styles.headerCell, styles.colStatus]}>Estado</Text>
-            <Text style={[styles.headerCell, styles.colProgram]}>Programa actual</Text>
-            <Text style={[styles.headerCell, styles.colDate]}>Inicio</Text>
-            <Text style={[styles.headerCell, styles.colDate]}>Fin</Text>
-            <Text style={[styles.headerCell, styles.colLast]}>Último entreno</Text>
+            <SortHeader label="Cliente" column="client" sortKey={sortKey} direction={sortDirection} style={styles.colClient} onPress={toggleSort} />
+            <SortHeader label="Alertas" column="alerts" sortKey={sortKey} direction={sortDirection} style={styles.colAlerts} onPress={toggleSort} />
+            <SortHeader label="Estado" column="status" sortKey={sortKey} direction={sortDirection} style={styles.colStatus} onPress={toggleSort} />
+            <SortHeader label="Programa actual" column="program" sortKey={sortKey} direction={sortDirection} style={styles.colProgram} onPress={toggleSort} />
+            <SortHeader label="Entrenador" column="trainer" sortKey={sortKey} direction={sortDirection} style={styles.colTrainer} onPress={toggleSort} />
+            <SortHeader label="Registro" column="registered" sortKey={sortKey} direction={sortDirection} style={styles.colDate} onPress={toggleSort} />
+            <SortHeader label="Inicio" column="start" sortKey={sortKey} direction={sortDirection} style={styles.colDate} onPress={toggleSort} />
+            <SortHeader label="Fin" column="end" sortKey={sortKey} direction={sortDirection} style={styles.colDate} onPress={toggleSort} />
+            <SortHeader label="Último entreno" column="lastWorkout" sortKey={sortKey} direction={sortDirection} style={styles.colLast} onPress={toggleSort} />
             <Text style={[styles.headerCell, styles.colActions]}>Acciones</Text>
           </View>
 
@@ -292,6 +502,31 @@ export function TrainerClientsTable({
                 <Text style={[styles.cell, styles.colProgram]} numberOfLines={1}>
                   {client.planTitle ?? '—'}
                 </Text>
+                <View style={styles.colTrainer}>
+                  {canAssignTrainer && onAssignTrainer ? (
+                    <Pressable
+                      onPress={(event) => {
+                        event.stopPropagation?.();
+                        setAssignError(null);
+                        setAssigningClient(client);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Asignar entrenador de ${client.athlete.name}`}
+                      style={({ pressed }) => [styles.trainerBtn, pressed && styles.trainerBtnPressed]}
+                    >
+                      <Text style={styles.trainerBtnText} numberOfLines={1}>
+                        {client.assignedTrainerName ?? 'Sin asignar'}
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <Text style={styles.cell} numberOfLines={1}>
+                      {client.assignedTrainerName ?? '—'}
+                    </Text>
+                  )}
+                </View>
+                <Text style={[styles.cell, styles.colDate]} numberOfLines={1}>
+                  {formatRegisteredAt(client.athlete.registeredAt)}
+                </Text>
                 <Text style={[styles.cell, styles.colDate]} numberOfLines={1}>
                   {formatValidFrom(client)}
                 </Text>
@@ -348,6 +583,28 @@ export function TrainerClientsTable({
                   <Text style={styles.cardMetaText} numberOfLines={1}>
                     {client.planTitle ?? 'Sin programación'}
                   </Text>
+                  {canAssignTrainer && onAssignTrainer ? (
+                    <Pressable
+                      onPress={(event) => {
+                        event.stopPropagation?.();
+                        setAssignError(null);
+                        setAssigningClient(client);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Asignar entrenador de ${client.athlete.name}`}
+                    >
+                      <Text style={styles.cardMetaText}>
+                        Entrenador: {client.assignedTrainerName ?? 'Sin asignar'}
+                      </Text>
+                    </Pressable>
+                  ) : (
+                    <Text style={styles.cardMetaText}>
+                      Entrenador: {client.assignedTrainerName ?? '—'}
+                    </Text>
+                  )}
+                  <Text style={styles.cardMetaText}>
+                    Registro: {formatRegisteredAt(client.athlete.registeredAt)}
+                  </Text>
                   <Text style={styles.cardMetaText}>
                     {formatValidFrom(client)} – {formatValidUntil(client)}
                   </Text>
@@ -383,6 +640,10 @@ export function TrainerClientsTable({
           )}
         </View>
       )}
+
+      {assignError ? <Text style={styles.assignError}>{assignError}</Text> : null}
+
+      {assignSheet}
     </View>
   );
 }
@@ -479,6 +740,16 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
     fontSize: 10,
   },
+  headerCellActive: {
+    color: colors.accentDark,
+  },
+  sortHeader: {
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null),
+  },
+  sortHeaderPressed: {
+    opacity: 0.75,
+  },
   bodyRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -512,7 +783,34 @@ const styles = StyleSheet.create({
     flex: 1.2,
   },
   colProgram: {
-    flex: 1.8,
+    flex: 1.6,
+  },
+  colTrainer: {
+    flex: 1.3,
+    minWidth: 0,
+  },
+  trainerBtn: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: withAlpha(colors.accent, '55'),
+    backgroundColor: withAlpha(colors.accent, '14'),
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null),
+  },
+  trainerBtnPressed: {
+    opacity: 0.8,
+  },
+  trainerBtnText: {
+    ...typography.caption,
+    color: colors.accentDark,
+    fontWeight: '700',
+  },
+  assignError: {
+    ...typography.bodySmall,
+    color: colors.danger,
   },
   colDate: {
     flex: 1,

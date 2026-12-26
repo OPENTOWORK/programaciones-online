@@ -6,6 +6,7 @@ export type AthletePreviewRoute =
   | { name: 'plan'; params: { id: string } }
   | { name: 'program'; params: { id: string; sample?: string } }
   | { name: 'program-info'; params: { id: string } }
+  | { name: 'program-format'; params: { id: string } }
   | { name: 'program-chat'; params: { id: string } }
   | { name: 'workout'; params: { id: string; date?: string; preview?: string } }
   | { name: 'athlete-session'; params: { id: string; date?: string } }
@@ -110,6 +111,9 @@ function matchPath(pathname: string, params: Record<string, string>): AthletePre
   if (path === '/program/[id]/info' && params.id) {
     return { kind: 'route', route: { name: 'program-info', params: { id: params.id } } };
   }
+  if (path === '/program/[id]/formato' && params.id) {
+    return { kind: 'route', route: { name: 'program-format', params: { id: params.id } } };
+  }
   if (path === '/program/[id]/chat' && params.id) {
     return { kind: 'route', route: { name: 'program-chat', params: { id: params.id } } };
   }
@@ -123,6 +127,10 @@ function matchPath(pathname: string, params: Record<string, string>): AthletePre
   const programInfo = path.match(/^\/program\/([^/]+)\/info$/);
   if (programInfo) {
     return { kind: 'route', route: { name: 'program-info', params: { id: decodePart(programInfo[1]) } } };
+  }
+  const programFormat = path.match(/^\/program\/([^/]+)\/formato$/);
+  if (programFormat) {
+    return { kind: 'route', route: { name: 'program-format', params: { id: decodePart(programFormat[1]) } } };
   }
   const programChat = path.match(/^\/program\/([^/]+)\/chat$/);
   if (programChat) {
@@ -192,6 +200,8 @@ export function athletePreviewRouteTitle(route: AthletePreviewRoute): string {
       return route.params.sample === '1' ? 'Semana de prueba' : 'Calendario';
     case 'program-info':
       return 'Ficha';
+    case 'program-format':
+      return 'Formato';
     case 'program-chat':
       return 'Chat grupal';
     case 'workout':
@@ -214,6 +224,7 @@ export function athletePreviewRouteParams(route: AthletePreviewRoute): Record<st
     case 'plan':
     case 'program-info':
     case 'program-chat':
+    case 'program-format':
       return { id: route.params.id };
     case 'program':
       return { id: route.params.id, sample: route.params.sample };

@@ -163,6 +163,7 @@ export interface AthleteAlertSummary {
   lastChatAt?: string;
   lastSessionAt?: string;
   lastSessionLogId?: string;
+  lastSessionName?: string;
   lastIntakeAt?: string;
 }
 
@@ -259,6 +260,8 @@ export interface AthleteSummary {
   weight?: number;
   injuries?: string;
   avatarInitials: string;
+  /** Fecha de alta de la cuenta. */
+  registeredAt?: string;
   currentProgramName?: string;
   alerts?: AthleteAlertSummary;
   /** Rol actual en la app. Solo se rellena donde puede diferir de 'atleta' (tablero CRM). */

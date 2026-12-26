@@ -54,7 +54,7 @@ export function ProfileNotificationsCard() {
         : `${count} aviso${count === 1 ? '' : 's'} pendiente${count === 1 ? '' : 's'}`
       : items.length > 0
         ? 'Avisos revisados'
-        : 'Mensajes, entrenos, formularios y citas';
+        : 'Mensajes, entrenos, descansos, formularios y citas';
 
   const toggleSelected = (key: string) => {
     setSelectedKeys((current) =>
@@ -132,9 +132,9 @@ export function ProfileNotificationsCard() {
           </View>
           {items.map((item) => {
             const done = Boolean(item.done);
-            const tint = done ? DONE_GREEN : colors.warning;
+            const tint = done ? DONE_GREEN : colors.accent;
             const when = formatNotificationWhen(item.occurredAt);
-            const actionLabel = trainerNotificationActionLabel(item.kind);
+            const actionLabel = trainerNotificationActionLabel(item.kind, item.restDay);
             const key = notificationDismissalKey(item);
             const checked = selectedKeys.includes(key);
             return (
@@ -307,8 +307,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   rowPending: {
-    backgroundColor: 'rgba(255, 179, 0, 0.16)',
-    borderBottomColor: 'rgba(255, 179, 0, 0.28)',
+    backgroundColor: 'rgba(224, 112, 144, 0.14)',
+    borderBottomColor: 'rgba(224, 112, 144, 0.28)',
   },
   rowDone: {
     backgroundColor: 'rgba(74, 222, 128, 0.12)',
@@ -383,7 +383,7 @@ const styles = StyleSheet.create({
     color: 'rgba(74, 222, 128, 0.9)',
   },
   whenPending: {
-    color: colors.warning,
+    color: colors.accent,
   },
   rowTitle: {
     ...typography.body,
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   rowTitlePending: {
-    color: colors.warning,
+    color: colors.accent,
   },
   rowTitleDone: {
     color: DONE_GREEN,
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   rowMetaPending: {
-    color: colors.warning,
+    color: colors.accent,
   },
   rowMetaDone: {
     color: 'rgba(74, 222, 128, 0.82)',

@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
+import { SessionSheetView } from '@/components/program/SessionSheetView';
 import { SessionPdfCard } from '@/components/workout/SessionPdfCard';
 import { SessionWorkoutView } from '@/components/workout/SessionWorkoutView';
 import { borderRadius, colors, spacing, typography, withAlpha } from '@/constants/theme';
@@ -68,6 +69,7 @@ import {
 } from '@/lib/sessionSchedule';
 import { allowsTrainerFeedbackVideos } from '@/lib/feedbackVideoAccess';
 import { openTrainerPreviewSession } from '@/lib/sessionNavigation';
+import { sessionSheetFromSource } from '@/lib/sessionSheet';
 import { draftToPreviewWorkout } from '@/lib/trainerPreviewContext';
 
 function applyDateToDraft(draft: SessionDraft, date: Date): SessionDraft {
@@ -854,6 +856,20 @@ export default function TrainerPlanDetailScreen() {
             </Card>
           ) : athleteSessionPreview ? (
             <View style={styles.athletePreview}>
+              {(() => {
+                const sheet = sessionSheetFromSource({
+                  programName: plan.title || 'Programación individual',
+                  title: athleteSessionPreview.workout.name,
+                  dateLabel: athleteSessionPreview.draft.dayLabel,
+                  duration: athleteSessionPreview.workout.estimatedDuration,
+                  warmup: athleteSessionPreview.workout.warmup,
+                  main: athleteSessionPreview.workout.main,
+                  core: athleteSessionPreview.workout.core,
+                  cooldown: athleteSessionPreview.workout.cooldown,
+                  exercises: athleteSessionPreview.workout.exercises,
+                });
+                return sheet ? <SessionSheetView sheet={sheet} /> : null;
+              })()}
               <SessionWorkoutView
                 workout={athleteSessionPreview.workout}
                 meta={[athleteSessionPreview.draft.dayLabel, athleteSessionPreview.workout.estimatedDuration]

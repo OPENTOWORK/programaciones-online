@@ -63,6 +63,8 @@ const TRAINER_MOBILE_ROOT_ROUTES = [
   '/trainer/template',
   '/trainer/support',
   '/trainer/gyms',
+  '/trainer/crm',
+  '/trainer/crm-entrenadores',
   '/library',
 ];
 

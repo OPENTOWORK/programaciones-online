@@ -320,6 +320,21 @@ export function ProgramSessionsCalendar({
             <Pressable
               onPress={() =>
                 router.push({
+                  pathname: '/program/[id]/formato',
+                  params: { id: program.id },
+                })
+              }
+              style={({ pressed }) => [
+                showSampleWeek ? styles.sampleLink : styles.headerLink,
+                pressed && styles.headerLinkPressed,
+              ]}
+              accessibilityRole="link"
+            >
+              <Text style={showSampleWeek ? styles.sampleLinkText : styles.headerLinkText}>Ver formato</Text>
+            </Pressable>
+            <Pressable
+              onPress={() =>
+                router.push({
                   pathname: '/program/[id]/info',
                   params: { id: program.id },
                 })
@@ -407,6 +422,18 @@ export function ProgramSessionsCalendar({
               accessibilityRole="link"
             >
               <Text style={styles.headerLinkText}>Plantillas</Text>
+            </Pressable>
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: '/program/[id]/formato',
+                  params: { id: program.id },
+                })
+              }
+              style={({ pressed }) => [styles.headerLink, pressed && styles.headerLinkPressed]}
+              accessibilityRole="link"
+            >
+              <Text style={styles.headerLinkText}>Ver formato</Text>
             </Pressable>
             <Pressable
               onPress={() =>
@@ -554,7 +581,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    justifyContent: 'flex-end',
+    justifyContent: 'flex-start',
     gap: spacing.xs,
   },
   headerLink: {

@@ -313,6 +313,8 @@ export async function fetchAthleteGymPortal(
       gymClass.capacity,
       rostersResult.data?.[gymClass.id],
     );
+    gymClass.bookedCount = rosters[gymClass.id].slots.filter(Boolean).length;
+    gymClass.waitingCount = rosters[gymClass.id].waiting.length;
   }
 
   return {

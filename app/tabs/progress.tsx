@@ -1,4 +1,4 @@
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { BodyMetricsChart } from '@/components/progress/BodyMetricsChart';
 import { MotivationBanner } from '@/components/progress/MotivationBanner';
@@ -17,7 +17,7 @@ import { useProgress } from '@/hooks/useProgress';
 
 export default function ProgressScreen() {
   const { user } = useAuth();
-  const { progress, refresh } = useProgress();
+  const { progress, isLoading, refresh } = useProgress();
   const { history, refresh: refreshMetrics } = usePhysicalProfile();
   useFocusRefresh(() => {
     refresh();
@@ -39,8 +39,16 @@ export default function ProgressScreen() {
       <View style={styles.layout}>
         <Text style={styles.title}>Mi Progreso</Text>
 
-        <MotivationBanner dense message={progress.motivationalStatus} />
+        {isLoading ? (
+          <View style={styles.loading}>
+            <ActivityIndicator color={colors.accent} />
+            <Text style={styles.loadingText}>Cargando progreso…</Text>
+          </View>
+        ) : (
+          <MotivationBanner dense message={progress.motivationalStatus} />
+        )}
 
+        {isLoading ? null : (
         <ProgressOverview
           dense
           stats={[
@@ -65,14 +73,19 @@ export default function ProgressScreen() {
             },
           ]}
         />
+        )}
 
         <CollapsibleSection title="Historial reciente" style={styles.sectionCard}>
           <Text style={styles.sectionLead}>
-            {progress.history.length === 0
-              ? 'Todavía no hay entrenamientos registrados'
-              : `${progress.history.length} ${progress.history.length === 1 ? 'sesión' : 'sesiones'}`}
+            {isLoading
+              ? 'Cargando historial…'
+              : progress.history.length === 0
+                ? 'Todavía no hay entrenamientos registrados'
+                : `${progress.history.length} ${progress.history.length === 1 ? 'sesión' : 'sesiones'}`}
           </Text>
-          {progress.history.length === 0 ? (
+          {isLoading ? (
+            <Text style={styles.emptyText}>Cargando entrenamientos…</Text>
+          ) : progress.history.length === 0 ? (
             <Text style={styles.emptyText}>Cuando completes entrenamientos, aparecerán aquí.</Text>
           ) : (
             <View style={styles.historyGrid}>
@@ -140,6 +153,16 @@ const styles = StyleSheet.create({
     ...typography.bodySmall,
     color: colors.textSecondary,
     lineHeight: 18,
+  },
+  loading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  loadingText: {
+    ...typography.bodySmall,
+    color: colors.textSecondary,
   },
   historyGrid: {
     flexDirection: 'row',

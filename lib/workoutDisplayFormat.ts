@@ -255,6 +255,23 @@ export function parseTimingForDisplay(timing: string | undefined, blockLabel: st
     });
 }
 
+/** Quita asteriscos de lista o énfasis y deja el texto legible. */
+export function formatWorkoutNoteText(text: string) {
+  return text
+    .split('\n')
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return '';
+      const bullet = trimmed.match(/^[*•\-–]\s+(.*)$/);
+      const body = (bullet ? bullet[1] : trimmed)
+        .replace(/\*\*(.+?)\*\*/g, '$1')
+        .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1$2');
+      return bullet ? `• ${body}` : body;
+    })
+    .join('\n')
+    .trim();
+}
+
 export function getBlockTimingHint(blockLabel: string): string | null {
   const normalized = blockLabel.toLowerCase();
 

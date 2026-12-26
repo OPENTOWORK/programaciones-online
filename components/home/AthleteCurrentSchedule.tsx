@@ -1,7 +1,7 @@
 import { useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, spacing, typography } from '@/constants/theme';
 
@@ -18,7 +18,9 @@ import { useAuth } from '@/hooks/useAuth';
 import { useMyAthletePlans } from '@/hooks/useAthletePlans';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { usePrograms } from '@/hooks/usePrograms';
+import { usePurchases } from '@/hooks/usePurchases';
 import { isTrainerRole } from '@/lib/athleteService';
+import { canEnterHypeCatalogProgram, isPaidHypeCatalogProgram } from '@/lib/hypeCatalog';
 import { filterActivePersonalizedPlanGroups, groupPersonalizedPlans } from '@/lib/personalizedPlanGroups';
 import { isVenuePlaceholderProgram } from '@/lib/standardVenueCatalog';
 import { isSessionBasedAthletePlanType } from '@/lib/trainerConstants';
@@ -45,8 +47,9 @@ export function AthleteCurrentSchedule({
   const { isCeded: isCededAthlete } = useAthleteCededAccess();
   const showsAthleteExperience = useShowsAthleteExperience();
   const { getById } = usePrograms();
+  const purchases = usePurchases();
   const isTrainer = !preview.enabled && isTrainerRole(user?.role);
-  const { plans: myAthletePlans, refresh: refreshAthletePlans } = useMyAthletePlans();
+  const { plans: myAthletePlans, isLoading: plansLoading, refresh: refreshAthletePlans } = useMyAthletePlans();
   /** Remonta menús para dejarlos siempre cerrados al volver al inicio. */
   const [menusKey, setMenusKey] = useState(0);
 
@@ -100,8 +103,22 @@ export function AthleteCurrentSchedule({
         } satisfies Program;
       })
       .filter((program) => !isVenuePlaceholderProgram(program) && program.category !== 'standard')
-      .filter((program) => !isCededAthlete || program.category === 'nutrition');
-  }, [getById, isCededAthlete, isTrainer, user?.currentProgram, user?.currentPrograms]);
+      .filter((program) => !isCededAthlete || program.category === 'nutrition')
+      .filter((program) => {
+        if (!isPaidHypeCatalogProgram(program)) return true;
+        if (canEnterHypeCatalogProgram(user?.role) && !preview.enabled) return true;
+        return purchases.hasProgramEntitlement(program.id);
+      });
+  }, [
+    getById,
+    isCededAthlete,
+    isTrainer,
+    preview.enabled,
+    purchases,
+    user?.currentProgram,
+    user?.currentPrograms,
+    user?.role,
+  ]);
 
   const allPersonalizedGroups = useMemo(
     () =>
@@ -202,6 +219,26 @@ export function AthleteCurrentSchedule({
     return null;
   }
 
+  if (plansLoading || purchases.isLoading) {
+    const loading = (
+      <ScheduleCard
+        calendar={
+          <View style={styles.loadingState}>
+            <ActivityIndicator color={colors.accent} />
+            <Text style={styles.emptyHint}>Cargando calendario…</Text>
+          </View>
+        }
+        program={<Text style={styles.emptyHint}>Cargando programación…</Text>}
+      />
+    );
+    if (children) return children({ schedule: loading });
+    return (
+      <View style={styles.wrap} key={menusKey}>
+        {loading}
+      </View>
+    );
+  }
+
   if (!hasScheduleHistory) {
     if (!preview.enabled && !isCededAthlete && !children) {
       return null;
@@ -230,9 +267,7 @@ export function AthleteCurrentSchedule({
 
   const programHint =
     pickerOptions.length === 0
-      ? isCededAthlete
-        ? 'No tienes programación activa. Las anteriores siguen en tu calendario.'
-        : 'No tienes programación activa. Las anteriores siguen en tu calendario.'
+      ? 'No tienes programación activa.'
       : null;
 
   const schedule = (
@@ -245,9 +280,7 @@ export function AthleteCurrentSchedule({
           assignedPlans={
             selectedPickerOption?.kind === 'plan'
               ? selectedPickerOption.plans
-              : selectedPickerOption?.kind === 'catalog'
-                ? []
-                : undefined
+              : []
           }
         />
       }
@@ -317,6 +350,13 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 0,
     overflow: 'hidden',
+  },
+  loadingState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.lg,
   },
   programSection: {
     marginTop: spacing.sm,

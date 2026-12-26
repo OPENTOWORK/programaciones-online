@@ -53,8 +53,8 @@ export function CategoryTabs({
       })).filter((section) => section.plans.length > 0)
     : null;
 
-  const openPlan = (planId: string) => {
-    router.push(`/plan/${planId}`);
+  const openPlan = (planId: string, request = false) => {
+    router.push(request ? `/plan/${planId}?request=1` : `/plan/${planId}`);
   };
 
   const isStaff = isTrainerRole(userRole) || isGymRole(userRole);
@@ -74,14 +74,14 @@ export function CategoryTabs({
         icon={icon}
         title={plan.label}
         subtitle={getPlanDisplaySubtitle(plan.category, userRole)}
-        onPress={() => openPlan(plan.id)}
+        onPress={() => openPlan(plan.id, actionLabel === 'Solicitar plan')}
         layout={cardLayout}
         trailing={
           <Button
             title={actionLabel}
             size="compact"
             variant="outline"
-            onPress={() => openPlan(plan.id)}
+            onPress={() => openPlan(plan.id, actionLabel === 'Solicitar plan')}
             style={page ? styles.pageButton : planBrandActionButtonStyle}
             textStyle={{
               ...planBrandActionButtonTextStyle,

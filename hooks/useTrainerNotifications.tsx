@@ -13,7 +13,7 @@ import { useAppointments } from '@/hooks/useAppointments';
 import { useAthletes } from '@/hooks/useAthletes';
 import { useAuth } from '@/hooks/useAuth';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
-import { isTrainerRole } from '@/lib/athleteService';
+import { fetchAthletes, isAdminRole, isTrainerRole } from '@/lib/athleteService';
 import { canConfirmAppointment } from '@/lib/appointmentSchedule';
 import { mockAthletes, mockTrainerMessages } from '@/lib/mockData';
 import { fetchTrainerChatPreviews, type TrainerChatPreview } from '@/lib/trainerService';
@@ -106,6 +106,8 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
   const userId = user?.id ?? '';
   const { athletes, isLoading: athletesLoading, refresh: refreshAthletes, patchAthlete } =
     useAthletes();
+  const [adminAthletes, setAdminAthletes] = useState<typeof athletes | null>(null);
+  const notificationAthletes = isAdminRole(user?.role) && adminAthletes ? adminAthletes : athletes;
   const { upcoming, isLoading: appointmentsLoading, viewerId, isTrainer, refresh: refreshAppointments } =
     useAppointments();
 
@@ -119,13 +121,26 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
   dismissedRef.current = dismissed;
   const openedIdsRef = useRef(openedIds);
   openedIdsRef.current = openedIds;
-  const athletesRef = useRef(athletes);
-  athletesRef.current = athletes;
+  const athletesRef = useRef(notificationAthletes);
+  athletesRef.current = notificationAthletes;
 
   const athleteIdsKey = useMemo(
-    () => athletes.map((athlete) => athlete.id).sort().join(','),
-    [athletes],
+    () => notificationAthletes.map((athlete) => athlete.id).sort().join(','),
+    [notificationAthletes],
   );
+
+  const loadAdminAthletes = useCallback(async () => {
+    if (isDemoMode || !isAdminRole(user?.role) || !user?.id) {
+      setAdminAthletes(null);
+      return;
+    }
+    const data = await fetchAthletes({
+      role: user.role,
+      trainerId: user.id,
+      includeAssignedToOthers: true,
+    });
+    setAdminAthletes(data);
+  }, [isDemoMode, user?.id, user?.role]);
 
   const loadChatPreviews = useCallback(async () => {
     if (isDemoMode) {
@@ -151,13 +166,18 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
 
   const refresh = useCallback(async () => {
     await refreshAthletes(true);
+    await loadAdminAthletes();
     refreshAppointments();
     await loadChatPreviews();
-  }, [loadChatPreviews, refreshAppointments, refreshAthletes]);
+  }, [loadAdminAthletes, loadChatPreviews, refreshAppointments, refreshAthletes]);
 
   useFocusRefresh(() => {
     void refresh();
   });
+
+  useEffect(() => {
+    void loadAdminAthletes();
+  }, [loadAdminAthletes]);
 
   useEffect(() => {
     void loadChatPreviews();
@@ -187,10 +207,10 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
       ? upcoming.filter((appointment) => canConfirmAppointment(appointment, viewerId, isTrainer))
       : [];
     return buildTrainerNotifications({
-      athletes,
+      athletes: notificationAthletes,
       pendingAppointments,
     });
-  }, [athletes, upcoming, viewerId, isTrainer]);
+  }, [notificationAthletes, upcoming, viewerId, isTrainer]);
 
   useEffect(() => {
     setDoneItems((current) => {
@@ -254,15 +274,19 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
   const patchAlert = useCallback(
     (item: TrainerNotification, reopen: boolean) => {
       if (!item.athleteId || !item.alertSource) return;
-      const athlete = athletes.find((current) => current.id === item.athleteId);
+      const athlete = notificationAthletes.find((current) => current.id === item.athleteId);
       if (!athlete?.alerts) return;
-      patchAthlete(item.athleteId, {
-        alerts: reopen
-          ? withAlertSourceReopened(athlete.alerts, item.alertSource)
-          : withAlertSourceCleared(athlete.alerts, item.alertSource),
-      });
+      const alerts = reopen
+        ? withAlertSourceReopened(athlete.alerts, item.alertSource)
+        : withAlertSourceCleared(athlete.alerts, item.alertSource);
+      patchAthlete(item.athleteId, { alerts });
+      setAdminAthletes((current) =>
+        current
+          ? current.map((entry) => (entry.id === item.athleteId ? { ...entry, alerts } : entry))
+          : current,
+      );
     },
-    [athletes, patchAthlete],
+    [notificationAthletes, patchAthlete],
   );
 
   const toggle = useCallback(
@@ -297,9 +321,13 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
 
       const athlete = athletesRef.current.find((current) => current.id === athleteId);
       if (athlete?.alerts) {
-        patchAthlete(athleteId, {
-          alerts: withAlertSourceCleared(athlete.alerts, 'chat'),
-        });
+        const alerts = withAlertSourceCleared(athlete.alerts, 'chat');
+        patchAthlete(athleteId, { alerts });
+        setAdminAthletes((current) =>
+          current
+            ? current.map((entry) => (entry.id === athleteId ? { ...entry, alerts } : entry))
+            : current,
+        );
       }
 
       setChatPreviews((current) => {
@@ -310,9 +338,10 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
 
       await markAthleteAlertRead(athleteId, 'chat');
       await refreshAthletes(true);
+      await loadAdminAthletes();
       await loadChatPreviews();
     },
-    [loadChatPreviews, patchAthlete, refreshAthletes],
+    [loadAdminAthletes, loadChatPreviews, patchAthlete, refreshAthletes],
   );
 
   const removeMany = useCallback(

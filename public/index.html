@@ -7,20 +7,58 @@
     <title>%WEB_TITLE%</title>
     <!-- Reset recomendado por react-native-web: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
+      :root {
+        color-scheme: light;
+        --app-background: #ffffff;
+        --app-surface: #ffffff;
+        --app-surface-light: #fff1f5;
+        --app-surface-ghost: rgba(194, 59, 102, 0.06);
+        --app-border: #f3d0db;
+        --app-text: #241820;
+        --app-text-secondary: #6e5560;
+        --app-text-muted: #8c7380;
+        --app-overlay: rgba(36, 24, 32, 0.4);
+        --app-accent: #e07090;
+        --app-accent-dark: #c23b66;
+        --app-brand-title: #c23b66;
+        --app-brand-title-glow: transparent;
+        --app-brand-tag: #c23b66;
+        --app-brand-body: #6e5560;
+        --app-brand-card: #ffffff;
+        --app-brand-card-border: #f3d0db;
+        --app-brand-action: #e07090;
+        --app-brand-action-ink: #c23b66;
+        --app-brand-button: #e07090;
+        --app-brand-button-edge: #c23b66;
+        --app-brand-button-shadow: rgba(224, 112, 144, 0.35);
+        --app-brand-on-button: #ffffff;
+        --app-brand-price: #c23b66;
+        --app-brand-pill: #fff1f5;
+        --app-brand-pill-border: #f3c2d0;
+        --app-brand-inactive: #e4d5db;
+        --app-brand-trial: #c23b66;
+        --app-brand-rest: #c23b66;
+      }
       html,
       body,
       #root {
         height: 100%;
         margin: 0;
-        background: #0f1419;
+        background: var(--app-background);
+        color: var(--app-text);
       }
       body {
         overflow: hidden;
         overflow-x: hidden;
       }
-      #root {
+        #root {
         display: flex;
         flex: 1;
+      }
+      @media print {
+        [data-session-sheet="true"] {
+          display: none !important;
+        }
       }
     </style>
   </head>

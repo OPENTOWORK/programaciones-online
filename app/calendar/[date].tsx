@@ -11,11 +11,14 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { colors, spacing, typography, withAlpha } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
 import { usePrograms } from '@/hooks/usePrograms';
+import { useProgramEntitlement } from '@/hooks/usePurchases';
 import {
   buildAthleteCalendarItems,
   loadAthleteScheduleSources,
   sessionsForDate,
 } from '@/lib/athleteSchedule';
+import { canEnterHypeCatalogProgram, isPaidHypeCatalogProgram } from '@/lib/hypeCatalog';
+import { filterActivePersonalizedPlanGroups, groupPersonalizedPlans } from '@/lib/personalizedPlanGroups';
 import { formatDayLabel } from '@/lib/programSchedulePreview';
 import { openScheduledSession } from '@/lib/sessionNavigation';
 
@@ -25,11 +28,19 @@ export default function CalendarDayScreen() {
   const date = normalizeRouteParam(params.date);
   const { user } = useAuth();
   const { getById } = usePrograms();
+  const hasProgramEntitlement = useProgramEntitlement();
   const [loading, setLoading] = useState(true);
   const [plans, setPlans] = useState<Awaited<ReturnType<typeof loadAthleteScheduleSources>>['plans']>([]);
   const [workouts, setWorkouts] = useState<Awaited<ReturnType<typeof loadAthleteScheduleSources>>['workouts']>([]);
 
-  const activeProgram = user?.currentProgramId ? getById(user.currentProgramId) : undefined;
+  const currentProgram = user?.currentProgramId ? getById(user.currentProgramId) : undefined;
+  const activeProgram =
+    currentProgram &&
+    (!isPaidHypeCatalogProgram(currentProgram) ||
+      canEnterHypeCatalogProgram(user?.role) ||
+      hasProgramEntitlement(currentProgram.id))
+      ? currentProgram
+      : undefined;
   const dayDate = useMemo(() => (date ? new Date(`${date}T12:00:00`) : new Date()), [date]);
 
   useEffect(() => {
@@ -44,7 +55,12 @@ export default function CalendarDayScreen() {
       setLoading(true);
       const data = await loadAthleteScheduleSources(user.id, activeProgram?.id);
       if (cancelled) return;
-      setPlans(data.plans);
+      const activePlanIds = new Set(
+        filterActivePersonalizedPlanGroups(groupPersonalizedPlans(data.plans)).flatMap((group) =>
+          group.sessions.map((session) => session.id),
+        ),
+      );
+      setPlans(data.plans.filter((plan) => activePlanIds.has(plan.id)));
       setWorkouts(data.workouts);
       setLoading(false);
     }
@@ -54,7 +70,7 @@ export default function CalendarDayScreen() {
     return () => {
       cancelled = true;
     };
-  }, [user?.id, activeProgram?.id]);
+  }, [user?.id, activeProgram?.id, hasProgramEntitlement]);
 
   const daySessions = useMemo(() => {
     const items = buildAthleteCalendarItems({
@@ -108,7 +124,11 @@ export default function CalendarDayScreen() {
         </View>
       )}
 
-      <AthleteScheduleCalendar program={activeProgram} title="Calendario completo" />
+      <AthleteScheduleCalendar
+        program={activeProgram}
+        assignedPlans={plans}
+        title="Calendario completo"
+      />
     </ScreenWrapper>
   );
 }

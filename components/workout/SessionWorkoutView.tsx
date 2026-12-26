@@ -429,16 +429,15 @@ export function SessionWorkoutView({
 
       {!locked || preview ? (
         <>
-          {allowBlockComments ? (
+          {allowBlockComments && !preview ? (
             <Input
               label="¿Cómo te has sentido?"
-              value={preview ? '' : feelings}
-              onChangeText={preview ? () => {} : onFeelingsChange}
+              value={feelings}
+              onChangeText={onFeelingsChange}
               placeholder="Energía, fatiga, dolor, sensaciones…"
               multiline
               numberOfLines={4}
               textAlignVertical="top"
-              editable={!preview}
               style={styles.feelingsInput}
             />
           ) : null}

@@ -32,6 +32,7 @@ export default function WorkoutTimerScreen() {
     work?: string;
     rest?: string;
     rounds?: string;
+    interval?: string;
     title?: string;
     block?: string;
   }>();

@@ -1,17 +1,18 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { AthleteTrainerChatScreen } from '@/components/chat/AthleteTrainerChatScreen';
-import { CrmBoard } from '@/components/trainer/CrmBoard';
 import { TrainerClientsTable } from '@/components/trainer/TrainerClientsTable';
-import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
 import { colors, spacing, typography } from '@/constants/theme';
 import { useAthletePreviewMode } from '@/hooks/useAthletePreviewMode';
 import { useAuth } from '@/hooks/useAuth';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
-import { isTrainerRole } from '@/lib/athleteService';
+import { fetchTeamStaffProfiles, isAdminRole, isTrainerRole } from '@/lib/athleteService';
+import { assignAthleteStaff } from '@/lib/trainerCrm';
+import type { AthleteSummary } from '@/lib/types';
 import { getTrainerAthleteDetailsHref, getTrainerAthleteProfileHref } from '@/lib/navigation';
 import { EMPTY_TRAINER_OVERVIEW, fetchTrainerOverview, type TrainerOverview } from '@/lib/trainerOverview';
 
@@ -25,23 +26,35 @@ function TrainerAthletesScreen() {
 
   const [overview, setOverview] = useState<TrainerOverview>(EMPTY_TRAINER_OVERVIEW);
   const [overviewLoading, setOverviewLoading] = useState(true);
+  const [staff, setStaff] = useState<AthleteSummary[]>([]);
+  const hasLoadedRef = useRef(false);
+  const admin = isAdminRole(user?.role);
 
   const loadOverview = useCallback(async () => {
     if (!user?.id) {
+      hasLoadedRef.current = false;
       setOverview(EMPTY_TRAINER_OVERVIEW);
+      setStaff([]);
       setOverviewLoading(false);
       return;
     }
 
-    setOverviewLoading(true);
+    const silent = hasLoadedRef.current;
+    if (!silent) setOverviewLoading(true);
     try {
-      setOverview(await fetchTrainerOverview(user.id));
+      const [nextOverview, nextStaff] = await Promise.all([
+        fetchTrainerOverview(user.id, { athleteScope: isAdminRole(user.role) ? 'all' : 'assigned' }),
+        isAdminRole(user.role) ? fetchTeamStaffProfiles() : Promise.resolve([]),
+      ]);
+      setOverview(nextOverview);
+      setStaff(nextStaff);
+      hasLoadedRef.current = true;
     } catch {
-      setOverview(EMPTY_TRAINER_OVERVIEW);
+      if (!silent) setOverview(EMPTY_TRAINER_OVERVIEW);
     } finally {
-      setOverviewLoading(false);
+      if (!silent) setOverviewLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, user?.role]);
 
   useFocusRefresh(loadOverview);
 
@@ -62,17 +75,49 @@ function TrainerAthletesScreen() {
   return (
     <ScreenWrapper style={styles.screen}>
       <View style={styles.page}>
-        <Text style={styles.title}>Mis atletas</Text>
-
-        <CollapsibleSection title="Tablero CRM" style={styles.crmCollapsible}>
-          <CrmBoard embedded />
-        </CollapsibleSection>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>Mis atletas</Text>
+          <Pressable
+            onPress={() => router.push('/trainer/crm')}
+            accessibilityRole="button"
+            accessibilityLabel="Abrir CRM atletas"
+            style={({ pressed }) => [styles.crmLink, pressed && styles.crmLinkPressed]}
+          >
+            <AppIcon name="kanban" size={16} color={colors.accent} />
+            <Text style={styles.crmLinkText}>Abrir CRM atletas</Text>
+          </Pressable>
+        </View>
 
         <View style={styles.listSection}>
           <TrainerClientsTable
             clients={overview.clients}
             loading={overviewLoading}
             wide={tableLayout}
+            staff={staff}
+            canAssignTrainer={admin}
+            onAssignTrainer={
+              admin
+                ? async (athleteId, staffId) => {
+                    const result = await assignAthleteStaff(athleteId, staffId);
+                    if (result.error) return result.error;
+                    const assigned = staff.find((member) => member.id === staffId);
+                    setOverview((current) => ({
+                      ...current,
+                      clients: current.clients.map((client) =>
+                        client.athlete.id === athleteId
+                          ? {
+                              ...client,
+                              assignedTrainerId: staffId,
+                              assignedTrainerName: assigned?.name,
+                            }
+                          : client,
+                      ),
+                    }));
+                    void loadOverview();
+                    return undefined;
+                  }
+                : undefined
+            }
             onOpenClient={openClientCalendar}
             onOpenClientDetails={openClientDetails}
             onOpenClientCalendar={openClientCalendar}
@@ -101,13 +146,31 @@ const styles = StyleSheet.create({
   page: {
     gap: spacing.lg,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    flexWrap: 'wrap',
+  },
   title: {
     ...typography.h1,
     color: colors.text,
   },
-  crmCollapsible: {
-    marginBottom: 0,
-    overflow: 'visible',
+  crmLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
+  },
+  crmLinkPressed: {
+    opacity: 0.75,
+  },
+  crmLinkText: {
+    ...typography.bodySmall,
+    color: colors.accent,
+    fontWeight: '600',
   },
   listSection: {
     gap: spacing.sm,

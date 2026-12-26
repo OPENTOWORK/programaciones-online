@@ -102,8 +102,8 @@ function draftPreviewItem(
     dayLabel: draft.dayLabel,
     estimatedDuration: draft.estimatedDuration.trim() || '60 min',
     date,
-    blockCount: countBlocksFromDraft(draft),
-    exerciseCount: extractExercisesFromSessionDraft(draft).length,
+    blockCount: draft.kind === 'rest' ? 0 : countBlocksFromDraft(draft),
+    exerciseCount: draft.kind === 'rest' ? 0 : extractExercisesFromSessionDraft(draft).length,
     isCurrent: options.isCurrent,
     isDraft: options.isDraft,
     kind: draft.kind,
@@ -123,8 +123,14 @@ function workoutPreviewItem(
     dayLabel: workout.dayLabel,
     estimatedDuration: workout.estimatedDuration,
     date,
-    blockCount: countBlocksFromWorkout(workout),
-    exerciseCount: workout.exercises.length,
+    blockCount:
+      (workout.schedule?.kind ?? sessionKindFromWorkoutName(workout.name)) === 'rest'
+        ? 0
+        : countBlocksFromWorkout(workout),
+    exerciseCount:
+      (workout.schedule?.kind ?? sessionKindFromWorkoutName(workout.name)) === 'rest'
+        ? 0
+        : workout.exercises.length,
     isCurrent: options.isCurrent,
     isDraft: options.isDraft,
     kind: workout.schedule?.kind ?? sessionKindFromWorkoutName(workout.name),

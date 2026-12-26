@@ -45,6 +45,26 @@ function parseTimingSeconds(timing: string | undefined): number | null {
   return null;
 }
 
+function parseEmomIntervalSeconds(label: string, timing: string | undefined): number | null {
+  const source = `${label} ${timing ?? ''}`;
+  const every = normalize(source).match(/cada\s+(\d+(?:[.,]\d+)?)\s*(?:minutos?|mins?|min)/);
+  if (every) return Math.round(Number(every[1].replace(',', '.')) * 60);
+
+  const named = normalize(source).match(/\be(\d+)m(?:om)?\b/);
+  if (named) return Number(named[1]) * 60;
+
+  const compact = normalize(source).match(/\be(\d+)m(\d+)m\b/);
+  if (compact) return Number(compact[1]) * 60;
+
+  return null;
+}
+
+function parseEmomDurationSeconds(label: string): number | null {
+  const compact = normalize(label).match(/\be(\d+)m(\d+)m\b/);
+  if (!compact) return null;
+  return Number(compact[2]) * 60;
+}
+
 function parseTimingRounds(timing: string | undefined): number | null {
   const match = normalize(timing ?? '').match(/(\d+)\s*rondas?/);
   return match ? Number(match[1]) : null;
@@ -145,11 +165,18 @@ export function resolveWorkoutBlockTimer(block: WorkoutContentBlock): WorkoutBlo
     });
   }
 
-  if (label.includes('emom')) {
-    const duration = seconds ?? 20 * 60;
+  if (label.includes('emom') || /\be\d+m(?:om)?\b/.test(label) || /\be\d+m\d+m\b/.test(label)) {
+    const interval = parseEmomIntervalSeconds(label, block.timing) ?? 60;
+    const duration = seconds ?? parseEmomDurationSeconds(label) ?? 20 * 60;
+    const intervalLabel = interval === 60 ? 'EMOM' : `E${Math.round(interval / 60)}MOM`;
     return withTitle({
-      settings: timerSettings({ mode: 'emom', direction: 'down', durationSeconds: duration }),
-      buttonLabel: `EMOM ${formatDuration(duration)}`,
+      settings: timerSettings({
+        mode: 'emom',
+        direction: 'down',
+        durationSeconds: duration,
+        emomIntervalSeconds: interval,
+      }),
+      buttonLabel: `${intervalLabel} ${formatDuration(duration)}`,
     });
   }
 

@@ -12,7 +12,8 @@ import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { AthleteSummary, CrmLeadPosition, CrmStage, UserRole } from '@/lib/types';
 
 /* Cada entrenador tiene su propio tablero (`trainer_id`). El administrador ve los atletas
- * asignados a otros en la columna de sistema "Cliente cedido", sin gestionarlos. */
+ * asignados a un entrenador en la columna de sistema "Cliente cedido". Los asignados a
+ * otro administrador aparecen en la columna Cliente activo. */
 const STAGES_TABLE = 'trainer_crm_stages';
 const LEADS_TABLE = 'trainer_crm_leads';
 const STAGE_SELECT = 'id, name, position, role_slug, system_key';
@@ -47,6 +48,8 @@ export interface CrmBoardData {
   archivedLeadIds: Set<string>;
   /** Atletas de otros entrenadores (solo administrador, columna Cliente cedido). */
   cededLeads: AthleteSummary[];
+  /** Atletas asignados a otro administrador. Se ven en su columna, no en Cliente cedido. */
+  sharedAdminLeads: AthleteSummary[];
   /** false si la tabla real aún no existe en Supabase (falta ejecutar la migración) */
   persistent: boolean;
 }
@@ -404,6 +407,7 @@ function localBoard(trainerId: string, persistent: boolean, viewerRole?: UserRol
     promotedLeads: [],
     archivedLeadIds: getLocalArchived(trainerId),
     cededLeads: [],
+    sharedAdminLeads: [],
     persistent,
   };
 }
@@ -584,6 +588,7 @@ export async function fetchCrmBoard(
   const fallbackStage = firstAssignableCrmStage(stages);
   const remaps: Array<{ athleteId: string; stageId: string; position: number }> = [];
   const cededAthleteIds: string[] = [];
+  const sharedAdminAthleteIds: string[] = [];
   const orphanAthleteIds: string[] = [];
   const ownerByAthlete = new Map<string, string>();
   const candidateLeadIds = [
@@ -664,10 +669,71 @@ export async function fetchCrmBoard(
       ...member,
       role: resolveStaffBoardRole(member),
     }));
+    const staffRoleById = new Map(staffProfiles.map((member) => [member.id, member.role]));
     const visibleStaffIds = new Set(staffProfiles.map((member) => member.id));
-    const visibleCededIds = [...new Set(cededAthleteIds)].filter(
+    const otherAthleteIds = [...new Set(cededAthleteIds)].filter(
       (id) => !visibleStaffIds.has(id) && id !== trainerId,
     );
+    const visibleCededIds: string[] = [];
+    for (const athleteId of otherAthleteIds) {
+      const ownerId = ownerByAthlete.get(athleteId);
+      if (ownerId && staffRoleById.get(ownerId) === 'administrador') {
+        sharedAdminAthleteIds.push(athleteId);
+      } else {
+        visibleCededIds.push(athleteId);
+      }
+    }
+
+    const stageNameByAthlete = new Map<string, string>();
+    const sharedStageIds = [
+      ...new Set(
+        (leadRows ?? [])
+          .filter((row) => sharedAdminAthleteIds.includes(row.athlete_id as string))
+          .map((row) => row.stage_id as string | null)
+          .filter((stageId): stageId is string => Boolean(stageId)),
+      ),
+    ];
+    if (sharedStageIds.length > 0) {
+      const { data: sharedStages } = await supabase
+        .from(STAGES_TABLE)
+        .select('id, name')
+        .in('id', sharedStageIds);
+      const stageNameById = new Map(
+        ((sharedStages ?? []) as Array<{ id: string; name: string }>).map((stage) => [stage.id, stage.name]),
+      );
+      for (const row of leadRows ?? []) {
+        const athleteId = row.athlete_id as string;
+        const stageId = row.stage_id as string | null;
+        if (!sharedAdminAthleteIds.includes(athleteId) || !stageId) continue;
+        const stageName = stageNameById.get(stageId);
+        if (stageName) stageNameByAthlete.set(athleteId, stageName);
+      }
+    }
+
+    const nextSharedPosition = new Map<string, number>();
+    for (const pos of positions.values()) {
+      nextSharedPosition.set(pos.stageId, Math.max(nextSharedPosition.get(pos.stageId) ?? -1, pos.position) + 1);
+    }
+    sharedAdminAthleteIds.forEach((athleteId) => {
+      const stageName = stageNameByAthlete.get(athleteId)?.trim().toLowerCase();
+      const matchedStage = stages.find(
+        (stage) =>
+          !stage.roleSlug &&
+          !isReadOnlyCrmStage(stage) &&
+          stage.name.trim().toLowerCase() === stageName,
+      );
+      const activeStage = stages.find(
+        (stage) =>
+          !stage.roleSlug &&
+          !isReadOnlyCrmStage(stage) &&
+          stage.name.trim().toLowerCase() === 'cliente activo',
+      );
+      const stageId = matchedStage?.id ?? activeStage?.id ?? fallbackStage?.id;
+      if (!stageId) return;
+      const position = nextSharedPosition.get(stageId) ?? 0;
+      positions.set(athleteId, { stageId, position });
+      nextSharedPosition.set(stageId, position + 1);
+    });
     const cededStage = stages.find((stage) => isCededClientStage(stage));
 
     if (cededStage) {
@@ -706,13 +772,56 @@ export async function fetchCrmBoard(
         assignedTrainerName,
       };
     });
+    const rawSharedAdminLeads = await fetchAthleteSummariesByIds(sharedAdminAthleteIds);
+    const sharedAdminLeads = rawSharedAdminLeads.map((lead) => {
+      const assignedTrainerId = ownerByAthlete.get(lead.id);
+      const assignedTrainerName = assignedTrainerId ? trainerNames.get(assignedTrainerId) : undefined;
+      return {
+        ...lead,
+        assignedTrainerId,
+        assignedTrainerName,
+      };
+    });
 
-    return { stages, positions, promotedLeads, archivedLeadIds, cededLeads, persistent: true };
+    return {
+      stages,
+      positions,
+      promotedLeads,
+      archivedLeadIds,
+      cededLeads,
+      sharedAdminLeads,
+      persistent: true,
+    };
   }
 
   const promotedLeads = [] as AthleteSummary[];
 
-  return { stages, positions, promotedLeads, archivedLeadIds, cededLeads: emptyCeded, persistent: true };
+  return {
+    stages,
+    positions,
+    promotedLeads,
+    archivedLeadIds,
+    cededLeads: emptyCeded,
+    sharedAdminLeads: [],
+    persistent: true,
+  };
+}
+
+/** Asigna o cambia el entrenador o administrador responsable de un atleta. Solo administrador. */
+export async function assignAthleteStaff(athleteId: string, staffId: string): Promise<{ error?: string }> {
+  if (!athleteId || !staffId) return { error: 'Faltan datos para asignar el responsable.' };
+  if (!isSupabaseConfigured) return { error: 'Supabase no está configurado.' };
+
+  const supabase = getSupabase();
+  if (!supabase) return { error: 'Supabase no está disponible.' };
+
+  const { error } = await supabase.rpc('assign_athlete_staff', {
+    p_athlete_id: athleteId,
+    p_staff_id: staffId,
+  });
+
+  if (error) return { error: error.message };
+  return {};
 }
 
 /** Quita la ficha del tablero sin tocar la cuenta del atleta. */
@@ -954,21 +1063,49 @@ export async function saveCrmColumnOrder(
 
   const { data: existingRows } = await supabase
     .from(LEADS_TABLE)
-    .select('athlete_id')
+    .select('athlete_id, trainer_id, assigned_trainer_id')
     .in('athlete_id', orderedAthleteIds);
 
-  const existingIds = new Set((existingRows ?? []).map((row) => row.athlete_id as string));
+  const existingById = new Map(
+    ((existingRows ?? []) as Array<{
+      athlete_id: string;
+      trainer_id: string | null;
+      assigned_trainer_id: string | null;
+    }>).map((row) => [row.athlete_id, row]),
+  );
+  const { data: targetStage } = await supabase
+    .from(STAGES_TABLE)
+    .select('name')
+    .eq('id', stageId)
+    .maybeSingle();
+  const targetStageName = (targetStage?.name as string | undefined)?.trim().toLowerCase();
   const now = new Date().toISOString();
 
   await Promise.all(
     orderedAthleteIds.map(async (athleteId, index) => {
-      if (existingIds.has(athleteId)) {
+      const existing = existingById.get(athleteId);
+      if (existing) {
+        const ownerId = existing.assigned_trainer_id ?? existing.trainer_id;
+        let nextStageId = stageId;
+        if (ownerId && ownerId !== trainerId) {
+          if (!targetStageName) return;
+          const { data: ownerStage } = await supabase
+            .from(STAGES_TABLE)
+            .select('id')
+            .eq('trainer_id', ownerId)
+            .ilike('name', targetStageName)
+            .limit(1)
+            .maybeSingle();
+          if (!ownerStage?.id) return;
+          nextStageId = ownerStage.id as string;
+        }
+
         await supabase
           .from(LEADS_TABLE)
           .update({
-            stage_id: stageId,
+            stage_id: nextStageId,
             position: index,
-            trainer_id: trainerId,
+            ...(ownerId && ownerId !== trainerId ? {} : { trainer_id: trainerId }),
             updated_at: now,
           })
           .eq('athlete_id', athleteId);

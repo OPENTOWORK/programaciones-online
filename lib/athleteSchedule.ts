@@ -9,6 +9,7 @@ import {
 import { buildSchedulePreviewItems, itemsForDate, type SchedulePreviewItem } from '@/lib/programSchedulePreview';
 import { createPersonalizedPlanPreviewProgram } from '@/lib/personalizedPlanContent';
 import { fetchProgramsByIds } from '@/lib/programService';
+import { isVenuePlaceholderProgram } from '@/lib/standardVenueCatalog';
 import { fetchActiveProgramsForUser } from '@/lib/userProgramService';
 import { fetchWorkoutsByProgram } from '@/lib/workoutService';
 import {
@@ -132,18 +133,20 @@ export async function loadTrainerAthleteScheduleSources(athleteId: string) {
   const programIds = activePrograms.map((program) => program.id);
   const programsById = await fetchProgramsByIds(programIds);
 
-  const catalogPrograms: CatalogProgramSchedule[] = [];
+  const catalogById = new Map<string, CatalogProgramSchedule>();
   await Promise.all(
     programIds.map(async (programId) => {
       const program = programsById.get(programId);
-      if (!program) return;
+      if (!program || isVenuePlaceholderProgram(program)) return;
 
       const workouts = await fetchWorkoutsByProgram(programId);
-      if (workouts.length > 0) {
-        catalogPrograms.push({ program, workouts });
-      }
+      catalogById.set(programId, { program, workouts });
     }),
   );
+
+  const catalogPrograms = programIds
+    .map((programId) => catalogById.get(programId))
+    .filter((entry): entry is CatalogProgramSchedule => Boolean(entry));
 
   return { personalizedPlans, catalogPrograms };
 }

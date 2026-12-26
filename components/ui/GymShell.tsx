@@ -183,7 +183,7 @@ export function GymShell({ children }: { children: React.ReactNode }) {
         <AppIcon
           name="programs"
           size={17}
-          color={programsActive ? '#1A1500' : '#3D3200'}
+          color={colors.white}
           outlined={!programsActive}
         />
         <Text
@@ -482,14 +482,14 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: borderRadius.md,
     borderWidth: 1,
-    borderColor: '#FFD400',
-    backgroundColor: '#FFE566',
+    borderColor: colors.accentDark,
+    backgroundColor: colors.accent,
     ...(Platform.OS === 'web'
       ? ({
-          boxShadow: '0 0 14px rgba(255, 212, 0, 0.55)',
+          boxShadow: '0 0 14px rgba(224, 112, 144, 0.45)',
         } as object)
       : {
-          shadowColor: '#FFD400',
+          shadowColor: '#E07090',
           shadowOffset: { width: 0, height: 0 },
           shadowOpacity: 0.65,
           shadowRadius: 10,
@@ -498,11 +498,11 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null),
   },
   programsNavItemActive: {
-    backgroundColor: '#FFD84D',
-    borderColor: '#FFC700',
+    backgroundColor: colors.accentDark,
+    borderColor: colors.accentDark,
     ...(Platform.OS === 'web'
       ? ({
-          boxShadow: '0 0 18px rgba(255, 200, 0, 0.75)',
+          boxShadow: '0 0 18px rgba(194, 59, 102, 0.45)',
         } as object)
       : {
           shadowOpacity: 0.85,
@@ -511,12 +511,12 @@ const styles = StyleSheet.create({
   },
   programsNavLabel: {
     ...typography.caption,
-    color: '#3D3200',
+    color: colors.white,
     fontWeight: '800',
     flex: 1,
   },
   programsNavLabelActive: {
-    color: '#1A1500',
+    color: colors.white,
   },
   footer: {
     paddingHorizontal: spacing.md,

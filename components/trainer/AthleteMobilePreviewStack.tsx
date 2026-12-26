@@ -6,6 +6,7 @@ import CalendarDayScreen from '@/app/calendar/[date]';
 import AthleteIntakeFormScreen from '@/app/profile/intake-form';
 import ProgramGroupChatScreen from '@/app/program/[id]/chat';
 import ProgramCalendarScreen from '@/app/program/[id]/index';
+import ProgramFormatScreen from '@/app/program/[id]/formato';
 import ProgramInfoScreen from '@/app/program/[id]/info';
 import WorkoutDetailScreen from '@/app/workout/[id]';
 import WorkoutTimerScreen from '@/app/timer';
@@ -70,6 +71,7 @@ function PreviewRouteBody({ route }: { route: AthletePreviewRoute }) {
     <EmbeddedRouteParamsProvider params={athletePreviewRouteParams(route)}>
       {route.name === 'program' ? <ProgramCalendarScreen /> : null}
       {route.name === 'program-info' ? <ProgramInfoScreen /> : null}
+      {route.name === 'program-format' ? <ProgramFormatScreen /> : null}
       {route.name === 'program-chat' ? <ProgramGroupChatScreen /> : null}
       {route.name === 'workout' ? <WorkoutDetailScreen /> : null}
       {route.name === 'athlete-session' ? <AthletePlanSessionScreen /> : null}

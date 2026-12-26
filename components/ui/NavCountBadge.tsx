@@ -6,7 +6,7 @@ interface NavCountBadgeProps {
   count: number;
 }
 
-/** Contador amarillo de avisos pendientes en el menú. */
+/** Contador rosa de avisos pendientes en el menú. */
 export function NavCountBadge({ count }: NavCountBadgeProps) {
   if (count <= 0) return null;
 
@@ -26,13 +26,13 @@ const styles = StyleSheet.create({
     height: 20,
     paddingHorizontal: 6,
     borderRadius: 999,
-    backgroundColor: colors.warning,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   text: {
     ...typography.caption,
-    color: '#0F1419',
+    color: colors.white,
     fontWeight: '800',
     fontSize: 10,
     lineHeight: 13,

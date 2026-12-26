@@ -22,6 +22,7 @@ import { CreateSessionTemplateModal } from '@/components/trainer/CreateSessionTe
 import { SessionTemplatePickerModal } from '@/components/trainer/SessionTemplatePickerModal';
 import { SessionInlineTextEditor } from '@/components/trainer/SessionInlineTextEditor';
 import { SessionDraftSummary } from '@/components/trainer/SessionDraftSummary';
+import { SessionSheetView } from '@/components/program/SessionSheetView';
 import { SessionEditorForm } from '@/components/trainer/SessionEditorForm';
 import { type ActionSheetAction } from '@/components/ui/ActionSheetModal';
 import { Button } from '@/components/ui/Button';
@@ -58,6 +59,8 @@ import {
   applyInlineTextToSessionDraft,
   sessionDraftToInlineText,
 } from '@/lib/sessionInlineText';
+import { combineMainPartsForSave } from '@/lib/sessionBlockSections';
+import { sessionSheetFromSource } from '@/lib/sessionSheet';
 import { createActivationDraftFor, createMetconDraftFor, isPdfSessionDraft, workoutToSessionDraft, type SessionDraft } from '@/lib/trainerSessionDraft';
 
 import { CalendarSessionTypePickerModal, type CalendarSessionType } from '@/components/trainer/CalendarSessionTypePickerModal';
@@ -974,11 +977,16 @@ export function ScheduleCalendarModal({
   const handleSessionPress = useCallback(
     (item: SchedulePreviewItem) => {
       setSelectedDate(item.date);
-      openEditEditor(item);
+      const canEditInline = Boolean(saveSession && loadSessionDraft?.(item));
+      if (canEditInline || onSessionEdit) {
+        openEditEditor(item);
+        return;
+      }
+      onSessionPreview?.(item);
     },
     // openEditEditor closes over modal state setters; stable enough for calendar taps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [loadSessionDraft, saveSession, onSessionEdit],
+    [loadSessionDraft, saveSession, onSessionEdit, onSessionPreview],
   );
 
   const renderSessionDetail = (item: SchedulePreviewItem) => {
@@ -1024,7 +1032,20 @@ export function ScheduleCalendarModal({
         {isPdfSessionDraft(draft) ? (
           <CatalogPdfDetail draft={draft} />
         ) : (
-          <SessionDraftSummary draft={draft} />
+          (() => {
+            const sheet = sessionSheetFromSource({
+              programName: source.program.name,
+              title: draft.name,
+              dateLabel: formatDayLabel(item.date),
+              duration: draft.estimatedDuration,
+              warmup: draft.warmup,
+              main: combineMainPartsForSave(draft.main, draft.metcon),
+              core: draft.core,
+              cooldown: draft.cooldown,
+              exercises: draft.exercises,
+            });
+            return sheet ? <SessionSheetView sheet={sheet} compact /> : <SessionDraftSummary draft={draft} />;
+          })()
         )}
         {!editable && onSessionEdit ? (
           <Pressable
@@ -1165,15 +1186,15 @@ export function ScheduleCalendarModal({
   const screenContent = (
     <View style={[styles.screen, embedded && styles.screenEmbedded]}>
       {embedded ? null : (
-      <View style={styles.header}>
-        <View style={styles.headerText}>
+      <View style={[styles.header, useAthleteCalendarLayout && styles.headerStacked]}>
+        <View style={[styles.headerText, useAthleteCalendarLayout && styles.headerTextStacked]}>
           <Text style={[styles.title, isWeeklyChallenge && styles.titleWeeklyChallenge]}>{title}</Text>
           {subtitle ? (
             <Text style={[styles.subtitle, isWeeklyChallenge && styles.subtitleWeeklyChallenge]}>{subtitle}</Text>
           ) : null}
         </View>
         {headerAction ? (
-          headerAction
+          useAthleteCalendarLayout ? <View style={styles.headerActionStacked}>{headerAction}</View> : headerAction
         ) : onClose ? (
           <Pressable
             onPress={onClose}
@@ -1426,6 +1447,19 @@ const styles = StyleSheet.create({
   },
   headerText: {
     flex: 1,
+    minWidth: 0,
+  },
+  headerStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
+  headerTextStacked: {
+    flexGrow: 0,
+    flexShrink: 0,
+    width: '100%',
+  },
+  headerActionStacked: {
+    width: '100%',
   },
   title: {
     ...typography.h2,

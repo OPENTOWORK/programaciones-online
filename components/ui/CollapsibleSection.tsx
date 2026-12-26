@@ -137,8 +137,8 @@ const styles = StyleSheet.create({
     lineHeight: 26,
   },
   cardPending: {
-    borderColor: colors.warning,
-    backgroundColor: 'rgba(255, 179, 0, 0.1)',
+    borderColor: colors.accent,
+    backgroundColor: 'rgba(224, 112, 144, 0.12)',
   },
   header: {
     flexDirection: 'row',
@@ -185,14 +185,14 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   headerStatusWarning: {
-    color: colors.warning,
+    color: colors.accent,
   },
   title: {
     ...typography.h3,
     color: colors.text,
   },
   titlePending: {
-    color: colors.warning,
+    color: colors.accent,
   },
   subtitle: {
     ...typography.bodySmall,
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   subtitlePending: {
-    color: colors.warning,
+    color: colors.accent,
     fontWeight: '700',
   },
   content: {

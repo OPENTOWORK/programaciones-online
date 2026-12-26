@@ -17,7 +17,7 @@ import { SkeletonBlock } from '@/components/ui/SkeletonBlock';
 import { borderRadius, colors, spacing, typography, withAlpha } from '@/constants/theme';
 import { useGym } from '@/hooks/useGym';
 import { useGymBookings, useGymMembers } from '@/hooks/useGymData';
-import { createGymBooking, setGymBookingStatus } from '@/lib/gymService';
+import { createGymBooking, isGymClassOpenForBooking, setGymBookingStatus } from '@/lib/gymService';
 import {
   type GymBooking,
   type GymBookingStatus,
@@ -182,7 +182,7 @@ export default function GymBookingsScreen() {
           <GymEmptyState
             icon="calendar"
             title="No hay clases este día"
-            text="Programa clases en el horario para poder gestionar reservas."
+            text="Esta fecha no tiene clases en el horario. Cambia de día o programa nuevas clases."
           />
         ) : (
           <View style={styles.classList}>
@@ -239,12 +239,16 @@ export default function GymBookingsScreen() {
                     </View>
 
                     {permissions.canOperate && gymClass.status !== 'cancelled' ? (
-                      <Button
-                        title={full ? 'Lista de espera' : 'Reservar'}
-                        variant={full ? 'outline' : 'primary'}
-                        size="compact"
-                        onPress={() => setBookingFor(gymClass)}
-                      />
+                      isGymClassOpenForBooking(gymClass.startAt) ? (
+                        <Button
+                          title={full ? 'Lista de espera' : 'Reservar'}
+                          variant={full ? 'outline' : 'primary'}
+                          size="compact"
+                          onPress={() => setBookingFor(gymClass)}
+                        />
+                      ) : (
+                        <Text style={styles.metaText}>Clase ya empezada</Text>
+                      )
                     ) : null}
                   </View>
 

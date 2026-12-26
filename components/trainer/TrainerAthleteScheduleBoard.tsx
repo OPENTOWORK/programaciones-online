@@ -1,5 +1,5 @@
 import { useAppNavigation } from '@/hooks/useAppNavigation';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { CalendarDayActionId } from '@/components/trainer/CalendarDayActionsMenu';
@@ -15,7 +15,10 @@ import { useTrainerAthletePlans } from '@/hooks/useAthletePlans';
 import { useAthlete } from '@/hooks/useAthletes';
 import { useAuth } from '@/hooks/useAuth';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
-import { loadTrainerAthleteScheduleSources } from '@/lib/athleteSchedule';
+import {
+  loadTrainerAthleteScheduleSources,
+  type CatalogProgramSchedule,
+} from '@/lib/athleteSchedule';
 import { copyCalendarDaySessions, copyCalendarSession } from '@/lib/copyCalendarDaySessions';
 import { collectExerciseNamesFromSessionDraft } from '@/lib/exerciseTextParser';
 import { syncExerciseVideosForNames } from '@/lib/exerciseVideoSyncService';
@@ -55,6 +58,38 @@ import {
 import type { AthletePlan } from '@/lib/types';
 
 const DEFAULT_PLAN_TITLE = 'Plan personalizado';
+const PERSONALIZED_VIEW_ID = 'personalized';
+
+function AthleteProgramChip({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={selected ? `${label}, seleccionada` : `Ver ${label}`}
+      style={({ pressed }) => [
+        styles.programChip,
+        selected && styles.programChipSelected,
+        pressed && styles.profileLinkPressed,
+      ]}
+    >
+      <Text
+        style={[styles.programChipText, selected && styles.programChipTextSelected]}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
 
 function applyDateToDraft(draft: SessionDraft, date: Date): SessionDraft {
   const schedule = {
@@ -90,13 +125,14 @@ export function TrainerAthleteScheduleBoard({
   const { athlete, isLoading: athleteLoading } = useAthlete(athleteId);
   const { createPlan, updatePlan, removePlan } = useTrainerAthletePlans();
   const [personalizedPlans, setPersonalizedPlans] = useState<AthletePlan[]>([]);
-  const [activeCatalogCount, setActiveCatalogCount] = useState(0);
+  const [catalogPrograms, setCatalogPrograms] = useState<CatalogProgramSchedule[]>([]);
+  const [selectedViewId, setSelectedViewId] = useState(PERSONALIZED_VIEW_ID);
   const [scheduleLoading, setScheduleLoading] = useState(true);
 
   const loadSchedule = useCallback(async () => {
     if (!athleteId) {
       setPersonalizedPlans([]);
-      setActiveCatalogCount(0);
+      setCatalogPrograms([]);
       setScheduleLoading(false);
       return;
     }
@@ -105,16 +141,22 @@ export function TrainerAthleteScheduleBoard({
     try {
       const data = await loadTrainerAthleteScheduleSources(athleteId);
       setPersonalizedPlans(data.personalizedPlans);
-      setActiveCatalogCount(data.catalogPrograms.length);
+      setCatalogPrograms(data.catalogPrograms);
     } catch {
       setPersonalizedPlans([]);
-      setActiveCatalogCount(0);
+      setCatalogPrograms([]);
     } finally {
       setScheduleLoading(false);
     }
   }, [athleteId]);
 
   useFocusRefresh(loadSchedule);
+
+  useEffect(() => {
+    if (selectedViewId === PERSONALIZED_VIEW_ID) return;
+    if (catalogPrograms.some((entry) => entry.program.id === selectedViewId)) return;
+    setSelectedViewId(PERSONALIZED_VIEW_ID);
+  }, [catalogPrograms, selectedViewId]);
 
   const calendarPersonalizedGroups = useMemo(
     () => groupPersonalizedPlans(personalizedPlans),
@@ -131,8 +173,23 @@ export function TrainerAthleteScheduleBoard({
     return active[0] ?? calendarPersonalizedGroups[0];
   }, [calendarPersonalizedGroups]);
 
-  const calendarSource = useMemo<ScheduleCalendarSource>(
-    () => ({
+  const selectedCatalog = useMemo(
+    () => catalogPrograms.find((entry) => entry.program.id === selectedViewId),
+    [catalogPrograms, selectedViewId],
+  );
+  const viewingCatalog = Boolean(selectedCatalog);
+
+  const calendarSource = useMemo<ScheduleCalendarSource>(() => {
+    if (selectedCatalog) {
+      return {
+        program: selectedCatalog.program,
+        workouts: selectedCatalog.workouts,
+        draft: createEmptySessionDraft(0),
+        isNewSession: false,
+      };
+    }
+
+    return {
       program: createPersonalizedPlanPreviewProgram(
         athlete?.name ? `Programación de ${athlete.name}` : 'Programación del atleta',
       ),
@@ -143,9 +200,8 @@ export function TrainerAthleteScheduleBoard({
         plans: allCalendarPlans,
         workouts: [],
       },
-    }),
-    [allCalendarPlans, athlete?.name],
-  );
+    };
+  }, [allCalendarPlans, athlete?.name, selectedCatalog]);
 
   const findPlan = useCallback(
     (planId?: string) => allCalendarPlans.find((plan) => plan.id === planId),
@@ -467,52 +523,76 @@ export function TrainerAthleteScheduleBoard({
   }
 
   const hasSchedule = personalizedPlans.length > 0;
-  const catalogNote =
-    activeCatalogCount > 0
-      ? ` Tiene ${activeCatalogCount} programación${activeCatalogCount === 1 ? '' : 'es'} de catálogo activa${activeCatalogCount === 1 ? '' : 's'} (se gestiona en Programaciones).`
-      : '';
+  const programChips = (
+    <View style={styles.programChips}>
+      <AthleteProgramChip
+        label="Personalizada"
+        selected={!viewingCatalog}
+        onPress={() => setSelectedViewId(PERSONALIZED_VIEW_ID)}
+      />
+      {catalogPrograms.map((entry) => (
+        <AthleteProgramChip
+          key={entry.program.id}
+          label={entry.program.name}
+          selected={selectedViewId === entry.program.id}
+          onPress={() => setSelectedViewId(entry.program.id)}
+        />
+      ))}
+    </View>
+  );
 
   const calendar = (
     <ScheduleCalendarModal
+      key={selectedViewId}
       visible
       presentation="inline"
       embedded={embedded}
       title={athlete.name}
       subtitle={
-        hasSchedule
-          ? `Todos los planes personalizados, según sus fechas de vigencia. Pulsa el marcador de un día para crear, copiar o añadir desde plantilla.${catalogNote}`
-          : `Todavía no hay un plan personalizado. Pulsa el marcador de un día para crear la primera sesión.${catalogNote}`
+        viewingCatalog
+          ? `Programación de catálogo «${selectedCatalog?.program.name}». Pulsa una sesión para verla. Se gestiona en Programaciones.`
+          : hasSchedule
+            ? 'Todos los planes personalizados, según sus fechas de vigencia. Pulsa el marcador de un día para crear, copiar o añadir desde plantilla.'
+            : 'Todavía no hay un plan personalizado. Pulsa el marcador de un día para crear la primera sesión.'
       }
       source={calendarSource}
-      planGroups={calendarPersonalizedGroups}
+      planGroups={viewingCatalog ? undefined : calendarPersonalizedGroups}
       headerAction={
         embedded ? undefined : (
-          <Pressable
-            onPress={() => router.push(getTrainerAthleteDetailsHref(athlete.id))}
-            style={({ pressed }) => [styles.profileLink, pressed && styles.profileLinkPressed]}
-          >
-            <Text style={styles.profileLinkText}>Ver ficha del atleta</Text>
-          </Pressable>
+          <View style={styles.headerActions}>
+            {programChips}
+            <Pressable
+              onPress={() => router.push(getTrainerAthleteDetailsHref(athlete.id))}
+              style={({ pressed }) => [styles.profileLink, pressed && styles.profileLinkPressed]}
+            >
+              <Text style={styles.profileLinkText}>Ver ficha del atleta</Text>
+            </Pressable>
+          </View>
         )
       }
-      loadSessionDraft={loadCalendarSessionDraft}
-      buildSessionDraft={buildSessionDraftForDate}
-      buildRestDayDraft={buildRestDayDraftForDate}
-      saveSession={saveCalendarSession}
-      onDayAction={handleDayAction}
-      onAttachPdf={attachPdfToDate}
+      loadSessionDraft={viewingCatalog ? undefined : loadCalendarSessionDraft}
+      buildSessionDraft={viewingCatalog ? undefined : buildSessionDraftForDate}
+      buildRestDayDraft={viewingCatalog ? undefined : buildRestDayDraftForDate}
+      saveSession={viewingCatalog ? undefined : saveCalendarSession}
+      onDayAction={viewingCatalog ? undefined : handleDayAction}
+      onAttachPdf={viewingCatalog ? undefined : attachPdfToDate}
       onSessionPreview={(item) => openTrainerPreviewSession(router, item, calendarSource)}
-      onSessionEdit={openCalendarSession}
-      onSessionCopy={handleCalendarCopy}
-      onCopyDayToDate={handleCopyDayToDate}
-      onSessionDelete={handleCalendarDelete}
-      onSessionMoveToDate={handleCalendarMoveToDate}
-      onSessionReorderDay={handleCalendarReorderDay}
+      onSessionEdit={viewingCatalog ? undefined : openCalendarSession}
+      onSessionCopy={viewingCatalog ? undefined : handleCalendarCopy}
+      onCopyDayToDate={viewingCatalog ? undefined : handleCopyDayToDate}
+      onSessionDelete={viewingCatalog ? undefined : handleCalendarDelete}
+      onSessionMoveToDate={viewingCatalog ? undefined : handleCalendarMoveToDate}
+      onSessionReorderDay={viewingCatalog ? undefined : handleCalendarReorderDay}
     />
   );
 
   if (embedded) {
-    return calendar;
+    return (
+      <View style={styles.embeddedWrap}>
+        {programChips}
+        {calendar}
+      </View>
+    );
   }
 
   return (
@@ -550,6 +630,42 @@ const styles = StyleSheet.create({
     color: colors.danger,
     textAlign: 'center',
   },
+  headerActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: spacing.sm,
+    maxWidth: 560,
+  },
+  programChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: spacing.sm,
+  },
+  programChip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: borderRadius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 8,
+    backgroundColor: colors.surfaceLight,
+    maxWidth: 180,
+  },
+  programChipSelected: {
+    borderColor: colors.accent,
+    backgroundColor: withAlpha(colors.accent, '12'),
+  },
+  programChipText: {
+    ...typography.bodySmall,
+    color: colors.textSecondary,
+    fontWeight: '700',
+  },
+  programChipTextSelected: {
+    color: colors.accent,
+  },
   profileLink: {
     borderWidth: 1,
     borderColor: colors.accent,
@@ -565,5 +681,8 @@ const styles = StyleSheet.create({
     ...typography.bodySmall,
     color: colors.accent,
     fontWeight: '700',
+  },
+  embeddedWrap: {
+    gap: spacing.sm,
   },
 });

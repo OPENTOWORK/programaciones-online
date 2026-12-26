@@ -41,6 +41,7 @@ export function TrainerMobileHome({ embedded = false }: { embedded?: boolean }) 
       icon: 'trainer',
       badge: counts.sessions + counts.intake + counts.appointment,
     },
+    { href: '/trainer/crm', label: 'CRM atletas', icon: 'kanban' },
     { href: '/trainer/chats', label: 'Chats', icon: 'chat', badge: chatUnread },
     { href: '/tabs/programs', label: 'Programaciones', icon: 'programs' },
     { href: '/trainer/template', label: 'Plantillas', icon: 'templates' },
@@ -52,6 +53,7 @@ export function TrainerMobileHome({ embedded = false }: { embedded?: boolean }) 
     links.push(
       { href: '/trainer/support', label: 'Soporte', icon: 'support', badge: supportCount },
       { href: '/trainer/gyms', label: 'Gimnasios', icon: 'gym' },
+      { href: '/trainer/crm-entrenadores', label: 'CRM entrenadores', icon: 'trainer' },
     );
   }
 

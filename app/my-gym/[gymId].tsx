@@ -17,6 +17,7 @@ import {
   fetchAthleteGymPortal,
   purchaseAthleteGymMembership,
 } from '@/lib/athleteGymService';
+import { isGymClassOpenForBooking } from '@/lib/gymService';
 import { GYM_BILLING_PERIOD_LABELS, GYM_BOOKING_STATUS_LABELS, GYM_MEMBERSHIP_STATUS_LABELS } from '@/lib/gymTypes';
 import { isSameCalendarDay } from '@/lib/appointmentSchedule';
 import { formatGymMoney, isGymProductService } from '@/lib/gymShopService';
@@ -186,7 +187,9 @@ function ClassRow({
   onCancel: () => void;
 }) {
   const title = gymClass.title || gymClass.classTypeName || 'Clase';
-  const full = gymClass.bookedCount >= gymClass.capacity;
+  const filledCount = roster?.slots.filter(Boolean).length ?? gymClass.bookedCount;
+  const full = filledCount >= gymClass.capacity;
+  const bookingOpen = isGymClassOpenForBooking(gymClass.startAt);
   const waitingCount = roster?.waiting.length ?? gymClass.waitingCount ?? 0;
   const waitPosition =
     booking?.status === 'waiting'
@@ -220,7 +223,7 @@ function ClassRow({
 
       <GymClassSlotsGrid roster={roster} capacity={gymClass.capacity} />
 
-      {canBook ? (
+      {canBook && bookingOpen ? (
         booking ? (
           <Button
             title={booking.status === 'waiting' ? 'Salir de la lista de espera' : 'Cancelar reserva'}
@@ -237,6 +240,8 @@ function ClassRow({
             onPress={onBook}
           />
         )
+      ) : canBook ? (
+        <Text style={styles.blockedHint}>Esta clase ya ha empezado. No se puede reservar.</Text>
       ) : (
         <Text style={styles.blockedHint}>Tu membresía no permite reservar. Contacta con recepción.</Text>
       )}
@@ -504,7 +509,17 @@ export default function AthleteGymPortalScreen() {
               <Text style={styles.selectedDayLabel}>{formatSelectedDayLabel(selectedDay)}</Text>
 
               {isLoading ? (
-                <ActivityIndicator color={colors.accent} style={styles.inlineLoader} />
+                <View style={styles.loading}>
+                  <ActivityIndicator color={colors.accent} />
+                  <Text style={styles.emptyText}>Cargando clases…</Text>
+                </View>
+              ) : portal.classes.length === 0 ? (
+                <Card style={styles.emptyCard}>
+                  <Text style={styles.emptyTitle}>Esta semana no hay clases</Text>
+                  <Text style={styles.emptyText}>
+                    No hay clases publicadas del {formatWeekLabel(weekStart)}. Prueba otra semana o pregunta en recepción.
+                  </Text>
+                </Card>
               ) : classesForDay.length === 0 ? (
                 <Card style={styles.emptyCard}>
                   <Text style={styles.emptyTitle}>No hay clases este día</Text>
@@ -676,6 +691,7 @@ const styles = StyleSheet.create({
   loading: {
     paddingVertical: spacing.xl,
     alignItems: 'center',
+    gap: spacing.sm,
   },
   hero: {
     marginBottom: spacing.md,

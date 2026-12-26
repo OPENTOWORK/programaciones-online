@@ -1,5 +1,4 @@
 import {
-  cssVarsFromPalette,
   darkSurfacePalette,
   lightSurfacePalette,
   type AppColorScheme,
@@ -349,11 +348,9 @@ export function persistStaffThemeChoice(id: AppThemeId) {
   }
 }
 
+/** La web es siempre rosa y blanco. No se recupera un tema guardado del equipo. */
 export function themeBootScript() {
-  const palettes = Object.fromEntries(APP_THEMES.map((theme) => [theme.id, cssVarsFromPalette(theme.palette)]));
-  const schemes = Object.fromEntries(APP_THEMES.map((theme) => [theme.id, theme.scheme]));
-  const pickerIds = Object.fromEntries(PICKER_THEMES.map((theme) => [theme.id, true]));
-  return `(function(){try{var palettes=${JSON.stringify(palettes)};var schemes=${JSON.stringify(schemes)};var pickers=${JSON.stringify(pickerIds)};var stored=localStorage.getItem(${JSON.stringify(APP_THEME_STORAGE_KEY)});var id;if(stored&&pickers[stored]){id=stored;}else{var override=localStorage.getItem(${JSON.stringify(APP_THEME_OVERRIDE_KEY)});var until=parseInt(localStorage.getItem(${JSON.stringify(APP_THEME_OVERRIDE_UNTIL_KEY)})||'0',10);if((override==='day'||override==='night')&&until>Date.now()){id=override;}else{id='night';}}var v=palettes[id];if(!v)return;var r=document.documentElement;r.setAttribute('data-theme',id);r.style.colorScheme=schemes[id]||'dark';document.body.style.background=v['--app-background'];for(var k in v){r.style.setProperty(k,v[k]);}}catch(e){}})();`;
+  return '';
 }
 
 export function isAppThemeId(value: string | null | undefined): value is AppThemeId {

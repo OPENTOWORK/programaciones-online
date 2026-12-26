@@ -20,6 +20,7 @@ import {
 } from '@/lib/workoutContentParser';
 import { resolveWorkoutBlockTimer } from '@/lib/workoutBlockTimer';
 import {
+  formatWorkoutNoteText,
   parseBlockItemForDisplay,
   parseTimingForDisplay,
   splitBlockTimingMetadata,
@@ -305,7 +306,7 @@ function WorkoutTextCard({
   const isChecked = itemKey ? !!completedItems?.[itemKey] : false;
   const showCheckbox = Boolean(itemKey && (onToggleItem || completedItems));
 
-  const body = text ? <Text style={styles.noteText}>{text}</Text> : null;
+  const body = text ? <Text style={styles.noteText}>{formatWorkoutNoteText(text)}</Text> : null;
 
   return (
     <View style={styles.noteCard}>
@@ -360,7 +361,7 @@ function WorkoutNoteCard({ block, ...itemProps }: BlockCardProps) {
       ) : null}
       {details.map((detail, index) => (
         <Text key={`${detail}-${index}`} style={styles.noteDetail}>
-          {detail}
+          {formatWorkoutNoteText(detail)}
         </Text>
       ))}
       <BlockItems items={block.items} {...itemProps} />

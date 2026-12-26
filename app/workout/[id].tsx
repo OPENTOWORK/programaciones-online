@@ -1,7 +1,7 @@
 import { useAppNavigation } from '@/hooks/useAppNavigation';
 import { useEmbeddedRouteParams } from '@/hooks/useEmbeddedRouteParams';
 import { normalizeRouteParam } from '@/lib/routeParams';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { SessionPdfCard } from '@/components/workout/SessionPdfCard';
 import { SessionWorkoutView } from '@/components/workout/SessionWorkoutView';
@@ -74,7 +74,10 @@ export default function WorkoutDetailScreen() {
   if (isLoading || (!isPreview && runner.loadingLog)) {
     return (
       <ScreenWrapper scrollable={false}>
-        <Text style={{ color: colors.text }}>Cargando sesión…</Text>
+        <View style={{ alignItems: 'center', gap: 8, marginTop: 32 }}>
+          <ActivityIndicator color={colors.accent} />
+          <Text style={{ color: colors.text }}>Cargando sesión…</Text>
+        </View>
       </ScreenWrapper>
     );
   }

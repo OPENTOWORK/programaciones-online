@@ -13,13 +13,13 @@ import {
 } from 'react-native';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { AppLogo } from '@/components/ui/AppLogo';
 import { PRIVACY_POLICY_ROUTE } from '@/constants/legal';
 import { borderRadius, colors, shadows, spacing, typography, withAlpha } from '@/constants/theme';
 
 const ANDROID_APP_URL = 'https://play.google.com/store/apps/details?id=com.trainingprogline.app';
 const IOS_APP_URL = 'https://apps.apple.com/es/app/training-progline/id6810687197';
 const appStoreBadge = require('@/assets/store/app-store-badge.png');
+const wordmark = require('@/assets/brand/training-progline-wordmark.png');
 
 const FEATURES = [
   {
@@ -61,8 +61,9 @@ export function LandingScreen() {
     <ScrollView style={styles.root} contentContainerStyle={styles.scrollContent}>
       <View style={[styles.page, isWide && styles.pageWide]}>
         <View style={styles.brand}>
-          <AppLogo size={56} />
-          <Text style={styles.brandTagline}>Entrenamiento con método</Text>
+          <View style={styles.wordmarkFrame}>
+            <Image source={wordmark} style={styles.wordmark} resizeMode="cover" accessibilityLabel="Training ProgLine" />
+          </View>
         </View>
 
         <LinearGradient
@@ -175,6 +176,17 @@ const styles = StyleSheet.create({
   brand: {
     alignItems: 'flex-start',
     gap: spacing.xs,
+  },
+  wordmarkFrame: {
+    width: '100%',
+    maxWidth: 440,
+    aspectRatio: 1024 / 768,
+    borderRadius: borderRadius.lg,
+    overflow: 'hidden',
+  },
+  wordmark: {
+    width: '100%',
+    height: '100%',
   },
   brandName: {
     ...typography.h3,

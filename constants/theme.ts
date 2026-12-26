@@ -179,6 +179,11 @@ export function rootThemeCss(scheme: AppColorScheme = 'dark') {
   return `:root { color-scheme: ${scheme}; ${body} }`;
 }
 
+/** Nombres de las variables de marca, para poder quitarlas al cambiar de paleta. */
+export function brandCssVariableNames() {
+  return BRAND_COLOR_ROLES.map(brandCssVar);
+}
+
 export function applyThemePalette(
   scheme: AppColorScheme,
   palette: ThemeSurfacePalette,
@@ -268,6 +273,18 @@ const nativeAthleteSurface: ThemeSurfacePalette = {
   accentDark: '#C23B66',
 };
 
+/** Rosa y blanco de la web pública y del atleta, antes de que cargue la sesión. */
+export function publicWebCssVars(): Record<string, string> {
+  return { ...cssVarsFromPalette(nativeAthleteSurface), ...brandCssVars(nativeAthleteBrand) };
+}
+
+export function publicWebRootCss() {
+  const body = Object.entries(publicWebCssVars())
+    .map(([name, value]) => `${name}: ${value};`)
+    .join(' ');
+  return `:root { color-scheme: light; ${body} }`;
+}
+
 export const colors = {
   background: themeToken(THEME_CSS_VARS.background, nativeAthleteSurface.background),
   surface: themeToken(THEME_CSS_VARS.surface, nativeAthleteSurface.surface),
@@ -282,7 +299,8 @@ export const colors = {
   accentDark: themeToken(THEME_CSS_VARS.accentDark, nativeAthleteSurface.accentDark),
   /** Naranja rojizo para apartados de sesión (p. ej. «Parte principal»). */
   accentVivid: brandColors.orangeRed,
-  accentBlue: '#00B8D4',
+  /** En la web es el rosa de la paleta. En la app sigue siendo el azul de apoyo. */
+  accentBlue: Platform.OS === 'web' ? '#C23B66' : '#00B8D4',
   /** Naranja claro de marca para activación y avisos. */
   activation: brandColors.orangeLight,
   /** Azul para las sesiones de metcon. */
@@ -335,13 +353,13 @@ export const shadows = {
 
 export const levelColors = {
   principiante: '#4ADE80',
-  intermedio: brandColors.orangeLight,
+  intermedio: Platform.OS === 'web' ? '#C23B66' : brandColors.orangeLight,
   avanzado: '#FF5252',
 };
 
 export const statusColors = {
-  disponible: brandColors.orange,
-  activa: '#00B8D4',
+  disponible: colors.accent,
+  activa: colors.accent,
   bloqueada: '#64748B',
   personalizada: '#B388FF',
 };

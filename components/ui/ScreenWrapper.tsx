@@ -107,6 +107,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+    minHeight: 0,
   },
   padded: {
     paddingHorizontal: spacing.md,

@@ -64,7 +64,7 @@ export function CrmLeadCard({
                 </View>
               ) : athlete.assignedTrainerName ? (
                 <Text style={styles.assignedTrainer} numberOfLines={1}>
-                  Cedido a {athlete.assignedTrainerName}
+                  {readOnly ? `Cedido a ${athlete.assignedTrainerName}` : athlete.assignedTrainerName}
                 </Text>
               ) : readOnly ? (
                 <View style={styles.roleTag}>

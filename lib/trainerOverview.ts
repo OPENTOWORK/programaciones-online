@@ -1,4 +1,10 @@
-import { fetchAssignedAthletesForTrainer } from '@/lib/athleteService';
+import {
+  fetchAssignedAthletesForTrainer,
+  fetchAthletes,
+  fetchLeadOwnerMap,
+  fetchProfileNamesByIds,
+  fetchTeamStaffProfiles,
+} from '@/lib/athleteService';
 import {
   groupPersonalizedPlans,
   type PersonalizedPlanGroup,
@@ -37,6 +43,8 @@ export interface TrainerClientRow {
   daysToEnd?: number;
   lastWorkoutDate?: string;
   pendingAlerts: number;
+  assignedTrainerId?: string;
+  assignedTrainerName?: string;
 }
 
 export type TrainerActivityKind = 'plan_created' | 'plan_updated' | 'workout_logged';
@@ -193,16 +201,16 @@ function toAthletePlan(row: PlanRow): AthletePlan {
   };
 }
 
-async function fetchPlanRows(trainerId: string): Promise<PlanRow[]> {
+async function fetchPlanRows(trainerId: string, athleteIds?: string[]): Promise<PlanRow[]> {
   const supabase = getSupabase();
   if (!supabase) return [];
+  if (athleteIds && athleteIds.length === 0) return [];
 
-  const run = (select: string) =>
-    supabase
-      .from(PLANS_TABLE)
-      .select(select)
-      .eq('trainer_id', trainerId)
-      .order('created_at', { ascending: false });
+  const run = (select: string) => {
+    let query = supabase.from(PLANS_TABLE).select(select).order('created_at', { ascending: false });
+    if (athleteIds) return query.in('athlete_id', athleteIds);
+    return query.eq('trainer_id', trainerId);
+  };
 
   let result = await run(PLAN_SELECT_FULL);
 
@@ -213,6 +221,34 @@ async function fetchPlanRows(trainerId: string): Promise<PlanRow[]> {
 
   if (result.error || !result.data) return [];
   return result.data as unknown as PlanRow[];
+}
+
+async function fetchActiveCatalogTitles(athleteIds: string[]): Promise<Map<string, string>> {
+  const titles = new Map<string, string>();
+  if (athleteIds.length === 0) return titles;
+
+  const supabase = getSupabase();
+  if (!supabase) return titles;
+
+  const { data, error } = await supabase
+    .from('user_programs')
+    .select('user_id, programas(name)')
+    .in('user_id', athleteIds)
+    .eq('status', 'activa');
+
+  if (error || !data) return titles;
+
+  for (const row of data) {
+    const userId = row.user_id as string;
+    if (!userId || titles.has(userId)) continue;
+    const programRow = Array.isArray(row.programas) ? row.programas[0] : row.programas;
+    const name = programRow && typeof programRow === 'object' && 'name' in programRow
+      ? String((programRow as { name?: string }).name ?? '').trim()
+      : '';
+    if (name) titles.set(userId, name);
+  }
+
+  return titles;
 }
 
 async function fetchLogRows(athleteIds: string[]): Promise<LogRow[]> {
@@ -308,16 +344,44 @@ function buildActivity(
  * Dashboard del entrenador para la ficha de administrador.
  * Cuatro consultas independientes en paralelo: clientes, planes, logs recientes y total de logs.
  */
-export async function fetchTrainerOverview(trainerId: string): Promise<TrainerOverview> {
+async function attachAssignedTrainers(clients: TrainerClientRow[]): Promise<TrainerClientRow[]> {
+  if (clients.length === 0) return clients;
+
+  const owners = await fetchLeadOwnerMap();
+  const ownerIds = [...new Set(clients.map((client) => owners.get(client.athlete.id)).filter(Boolean))] as string[];
+  const staff = await fetchTeamStaffProfiles();
+  const names = new Map(staff.map((member) => [member.id, member.name]));
+  const missing = ownerIds.filter((id) => !names.has(id));
+  if (missing.length > 0) {
+    const extra = await fetchProfileNamesByIds(missing);
+    extra.forEach((name, id) => names.set(id, name));
+  }
+
+  return clients.map((client) => {
+    const assignedTrainerId = owners.get(client.athlete.id);
+    return {
+      ...client,
+      assignedTrainerId,
+      assignedTrainerName: assignedTrainerId ? names.get(assignedTrainerId) : undefined,
+    };
+  });
+}
+
+export async function fetchTrainerOverview(
+  trainerId: string,
+  options?: { athleteScope?: 'assigned' | 'all' },
+): Promise<TrainerOverview> {
   if (!trainerId || !isSupabaseConfigured) return EMPTY_TRAINER_OVERVIEW;
 
-  const athletes = await fetchAssignedAthletesForTrainer(trainerId);
+  const showAllAthletes = options?.athleteScope === 'all';
+  const athletes = showAllAthletes ? await fetchAthletes() : await fetchAssignedAthletesForTrainer(trainerId);
   const athleteIds = athletes.map((athlete) => athlete.id);
 
-  const [planRows, logRows, totalWorkoutLogs] = await Promise.all([
-    fetchPlanRows(trainerId),
+  const [planRows, logRows, totalWorkoutLogs, catalogTitles] = await Promise.all([
+    fetchPlanRows(trainerId, showAllAthletes ? athleteIds : undefined),
     fetchLogRows(athleteIds),
     fetchLogCount(athleteIds),
+    fetchActiveCatalogTitles(athleteIds),
   ]);
 
   const today = startOfToday();
@@ -340,11 +404,21 @@ export async function fetchTrainerOverview(trainerId: string): Promise<TrainerOv
     lastWorkoutByAthlete.set(row.user_id, date);
   }
 
-  const clients: TrainerClientRow[] = athletes.map((athlete) => {
+  const clients: TrainerClientRow[] = await attachAssignedTrainers(athletes.map((athlete) => {
     const relevant = pickRelevantGroup(statusesByAthlete.get(athlete.id) ?? []);
     const pendingAlerts = athlete.alerts?.total ?? athlete.unansweredCount ?? 0;
 
     if (!relevant) {
+      const catalogTitle = catalogTitles.get(athlete.id);
+      if (catalogTitle) {
+        return {
+          athlete,
+          status: 'active',
+          planTitle: catalogTitle,
+          pendingAlerts,
+          lastWorkoutDate: lastWorkoutByAthlete.get(athlete.id),
+        };
+      }
       return { athlete, status: 'no_plan', pendingAlerts, lastWorkoutDate: lastWorkoutByAthlete.get(athlete.id) };
     }
 
@@ -358,7 +432,7 @@ export async function fetchTrainerOverview(trainerId: string): Promise<TrainerOv
       lastWorkoutDate: lastWorkoutByAthlete.get(athlete.id),
       pendingAlerts,
     };
-  });
+  }));
 
   const activePlanGroups = statuses.filter(
     (status) => status.state === 'active' || status.state === 'ending_soon',

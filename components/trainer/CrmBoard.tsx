@@ -105,6 +105,7 @@ export function CrmBoard({ embedded = false }: CrmBoardProps) {
 
   const contentWidthRef = useRef(0);
   const viewportWidthRef = useRef(0);
+  const wrapperWidthRef = useRef(0);
   const trackNodeRef = useRef<View | null>(null);
   const trackWidthRef = useRef(0);
   const trackPageXRef = useRef(0);
@@ -314,6 +315,11 @@ export function CrmBoard({ embedded = false }: CrmBoardProps) {
 
   /** Coloca el pulgar de la barra sin re-renderizar el tablero en cada frame de scroll. */
   const syncScrollbar = useCallback(() => {
+    const wrapperWidth = wrapperWidthRef.current;
+    if (wrapperWidth > 0 && (viewportWidthRef.current <= 0 || viewportWidthRef.current > wrapperWidth + 2)) {
+      viewportWidthRef.current = wrapperWidth;
+    }
+
     const scrollable = contentWidthRef.current - viewportWidthRef.current;
     const scrollableBoard = scrollable > 1;
 
@@ -363,7 +369,18 @@ export function CrmBoard({ embedded = false }: CrmBoardProps) {
 
   const handleBoardLayout = useCallback(
     (event: LayoutChangeEvent) => {
-      viewportWidthRef.current = event.nativeEvent.layout.width;
+      const layoutWidth = event.nativeEvent.layout.width;
+      const wrapperWidth = wrapperWidthRef.current;
+      viewportWidthRef.current =
+        wrapperWidth > 0 && layoutWidth > wrapperWidth + 2 ? wrapperWidth : layoutWidth;
+      syncScrollbar();
+    },
+    [syncScrollbar],
+  );
+
+  const handleWrapperLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      wrapperWidthRef.current = event.nativeEvent.layout.width;
       syncScrollbar();
     },
     [syncScrollbar],
@@ -767,9 +784,10 @@ export function CrmBoard({ embedded = false }: CrmBoardProps) {
         <View
           ref={boardWrapperRef}
           collapsable={false}
+          onLayout={handleWrapperLayout}
           style={[styles.boardWrapper, embedded && styles.boardWrapperEmbedded]}
         >
-          <View style={embedded ? styles.boardCanvasEmbedded : undefined}>
+          <View style={embedded ? styles.boardCanvasEmbedded : styles.boardCanvas}>
           {embedded ? (
             <ScrollView
               ref={boardScrollRef}
@@ -954,6 +972,8 @@ export function CrmBoard({ embedded = false }: CrmBoardProps) {
 const styles = StyleSheet.create({
   wrapper: {
     flex: 1,
+    minHeight: 0,
+    width: '100%',
   },
   wrapperEmbedded: {
     flexGrow: 0,
@@ -1065,7 +1085,9 @@ const styles = StyleSheet.create({
   boardWrapper: {
     flex: 1,
     minHeight: 0,
-    overflow: 'visible',
+    width: '100%',
+    maxWidth: '100%',
+    overflow: 'hidden',
     position: 'relative',
   },
   boardWrapperEmbedded: {
@@ -1073,6 +1095,11 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     overflow: 'visible',
     marginTop: spacing.xs,
+  },
+  boardCanvas: {
+    flex: 1,
+    minHeight: 0,
+    width: '100%',
   },
   boardCanvasEmbedded: {
     borderRadius: borderRadius.lg,
@@ -1103,7 +1130,8 @@ const styles = StyleSheet.create({
   boardVerticalScroll: {
     flex: 1,
     minHeight: 0,
-    overflow: 'visible',
+    width: '100%',
+    overflow: 'hidden',
   },
   boardVerticalContent: {
     flexGrow: 1,
@@ -1113,7 +1141,11 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexShrink: 0,
     minHeight: 0,
-    overflow: 'visible',
+    width: '100%',
+    maxWidth: '100%',
+    ...(Platform.OS === 'web'
+      ? ({ overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'auto' } as object)
+      : null),
   },
   boardScrollEmbedded: {
     flexGrow: 0,
@@ -1133,6 +1165,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     marginTop: spacing.sm,
     marginRight: spacing.xs,
+    flexShrink: 0,
+    width: '100%',
   },
   scrollbarRowEmbedded: {
     marginTop: spacing.sm,
@@ -1160,7 +1194,7 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null),
   },
   scrollbarTrack: {
-    height: 12,
+    height: 14,
     borderRadius: borderRadius.full,
     backgroundColor: colors.surfaceLight,
     borderWidth: 1,
@@ -1170,7 +1204,7 @@ const styles = StyleSheet.create({
   scrollbarThumb: {
     height: '100%',
     borderRadius: borderRadius.full,
-    backgroundColor: colors.textSecondary,
+    backgroundColor: colors.accent,
   },
   scrollbarThumbActive: {
     backgroundColor: colors.accent,

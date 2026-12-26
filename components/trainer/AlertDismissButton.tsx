@@ -12,7 +12,7 @@ interface AlertDismissButtonProps {
   accessibilityLabel?: string;
 }
 
-/** Check para marcar una alerta del entrenador como vista. Amarillo si sigue pendiente. */
+/** Check para marcar una alerta del entrenador como vista. Rosa si sigue pendiente. */
 export function AlertDismissButton({
   onPress,
   disabled = false,
@@ -39,7 +39,7 @@ export function AlertDismissButton({
       <AppIcon
         name="check"
         size={completed ? 16 : 18}
-        color={completed ? '#0F1419' : colors.warning}
+        color={completed ? colors.white : colors.accent}
       />
     </Pressable>
   );
@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
   },
   pending: {
     borderWidth: 2,
-    borderColor: colors.warning,
+    borderColor: colors.accent,
     borderRadius: 999,
     padding: 4,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as object) : null),

@@ -168,7 +168,7 @@ export function getWorkoutTimerDisplay(
       const finished = elapsedSeconds >= settings.durationSeconds;
       return {
         primarySeconds: finished ? settings.durationSeconds : withinRound,
-        statusLabel: finished ? 'EMOM completado' : `Minuto ${round}`,
+        statusLabel: finished ? 'EMOM completado' : `Ronda ${round}`,
         detailLabel: finished ? undefined : `Total ${formatWorkoutTimer(elapsedSeconds)}`,
         finished,
         round,
@@ -191,7 +191,7 @@ export function getWorkoutTimerDisplay(
     return {
       primarySeconds: intervalRemaining,
       countdown: true,
-      statusLabel: `Minuto ${round}`,
+      statusLabel: `Ronda ${round}`,
       detailLabel: `Quedan ${formatWorkoutTimer(remainingTotal)}`,
       finished: false,
       round,
@@ -268,6 +268,7 @@ export function workoutTimerRouteParams(settings: WorkoutTimerSettings, title?: 
     work: String(settings.tabataWorkSeconds),
     rest: String(settings.tabataRestSeconds),
     rounds: String(settings.tabataRounds),
+    interval: String(settings.emomIntervalSeconds),
     ...(title ? { title } : null),
   };
 }
@@ -283,6 +284,7 @@ export function workoutTimerSettingsFromParams(params: {
   work?: string | string[];
   rest?: string | string[];
   rounds?: string | string[];
+  interval?: string | string[];
 }): WorkoutTimerSettings | null {
   const mode = firstParam(params.mode);
   if (!isWorkoutTimerMode(mode)) return null;
@@ -292,6 +294,7 @@ export function workoutTimerSettingsFromParams(params: {
   const work = Number(firstParam(params.work));
   const rest = Number(firstParam(params.rest));
   const rounds = Number(firstParam(params.rounds));
+  const interval = Number(firstParam(params.interval));
 
   return {
     mode,
@@ -300,7 +303,10 @@ export function workoutTimerSettingsFromParams(params: {
       Number.isFinite(duration) && duration > 0
         ? Math.round(duration)
         : DEFAULT_WORKOUT_TIMER_SETTINGS.durationSeconds,
-    emomIntervalSeconds: DEFAULT_WORKOUT_TIMER_SETTINGS.emomIntervalSeconds,
+    emomIntervalSeconds:
+      Number.isFinite(interval) && interval > 0
+        ? Math.round(interval)
+        : DEFAULT_WORKOUT_TIMER_SETTINGS.emomIntervalSeconds,
     tabataWorkSeconds:
       Number.isFinite(work) && work > 0
         ? Math.round(work)

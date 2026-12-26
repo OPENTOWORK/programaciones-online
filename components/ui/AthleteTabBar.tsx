@@ -62,7 +62,7 @@ export function AthleteTabBar() {
       label: isTrainer ? 'Atletas' : 'Entrenador',
       icon: 'trainer',
       badge: isTrainer ? counts.sessions + counts.intake + counts.appointment : 0,
-      match: (path) => path.startsWith('/tabs/trainer'),
+      match: (path) => path.startsWith('/tabs/trainer') || path.startsWith('/group-chat/'),
     },
     {
       href: '/tabs/profile',

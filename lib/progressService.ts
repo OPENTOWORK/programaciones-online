@@ -15,6 +15,22 @@ export const emptyProgress: ProgressData = {
   motivationalStatus: 'Aún no hay entrenamientos registrados. ¡Empieza hoy!',
 };
 
+function parseCompletedDate(completedAt: string | null, scheduledDate?: string | null) {
+  if (completedAt) {
+    const completed = new Date(completedAt);
+    if (!Number.isNaN(completed.getTime()) && completed.getUTCFullYear() > 1970) {
+      return completed;
+    }
+  }
+
+  if (scheduledDate && /^\d{4}-\d{2}-\d{2}$/.test(scheduledDate)) {
+    const scheduled = new Date(`${scheduledDate}T12:00:00`);
+    if (!Number.isNaN(scheduled.getTime())) return scheduled;
+  }
+
+  return null;
+}
+
 function startOfWeek(date: Date) {
   const copy = new Date(date);
   const day = copy.getDay();
@@ -88,8 +104,9 @@ export async function fetchProgressData(userId: string): Promise<ProgressData> {
   const [{ data: logs }, { data: activeProgram }] = await Promise.all([
     supabase
       .from('workout_logs')
-      .select('id, workout_id, workout_name, duration, completed_at')
+      .select('id, workout_id, workout_name, duration, completed_at, scheduled_date')
       .eq('user_id', userId)
+      .not('completed_at', 'is', null)
       .order('completed_at', { ascending: false }),
     supabase
       .from('user_programs')
@@ -99,10 +116,11 @@ export async function fetchProgressData(userId: string): Promise<ProgressData> {
       .maybeSingle(),
   ]);
 
-  const parsedLogs = (logs ?? []).map((log) => ({
-    ...log,
-    completedDate: new Date(log.completed_at),
-  }));
+  const parsedLogs = (logs ?? []).flatMap((log) => {
+    const completedDate = parseCompletedDate(log.completed_at, log.scheduled_date);
+    if (!completedDate) return [];
+    return [{ ...log, completedDate }];
+  });
 
   const weeklyCompleted = parsedLogs.filter((log) => log.completedDate >= weekStart).length;
   const monthlyCompleted = parsedLogs.filter((log) => log.completedDate >= monthStart).length;
@@ -116,7 +134,7 @@ export async function fetchProgressData(userId: string): Promise<ProgressData> {
     id: log.id,
     workoutId: log.workout_id ?? '',
     workoutName: log.workout_name,
-    completedAt: log.completedDate.toISOString().slice(0, 10),
+    completedAt: log.scheduled_date || toLocalDateString(log.completedDate),
     duration: log.duration ?? '—',
   }));
 
@@ -139,6 +157,10 @@ export async function fetchProgressData(userId: string): Promise<ProgressData> {
     motivationalStatus = 'Vas muy bien — mantén el ritmo esta semana';
   } else if (weeklyCompleted > 0) {
     motivationalStatus = 'Buen comienzo — intenta completar más sesiones esta semana';
+  } else if (monthlyCompleted > 0) {
+    motivationalStatus = 'Este mes ya tienes sesiones. Sigue cuando puedas.';
+  } else if (totalSessions > 0) {
+    motivationalStatus = 'Tienes entrenamientos registrados. Cuando completes uno esta semana, aparecerá aquí.';
   }
 
   return {

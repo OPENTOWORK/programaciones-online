@@ -29,7 +29,9 @@ type NavItem = {
     | '/trainer/mobile-preview'
     | '/trainer/chats'
     | '/trainer/support'
-    | '/trainer/gyms';
+    | '/trainer/gyms'
+    | '/trainer/crm'
+    | '/trainer/crm-entrenadores';
   icon: AppIconName;
   badge?: 'athletes' | 'chats' | 'profile' | 'support';
   /** Solo visible para administradores (la ruta también lo comprueba). */
@@ -65,7 +67,9 @@ const NAV_ITEMS: NavItem[] = [
     icon: 'chat',
     badge: 'chats',
     match: (pathname) =>
-      pathname.startsWith('/trainer/chats') || pathname.startsWith('/trainer/chat/'),
+      pathname.startsWith('/trainer/chats') ||
+      pathname.startsWith('/trainer/chat/') ||
+      pathname.startsWith('/trainer/group-chat/'),
   },
   {
     label: 'Biblioteca',
@@ -103,11 +107,25 @@ const NAV_ITEMS: NavItem[] = [
     match: (pathname) => pathname.startsWith('/trainer/support'),
   },
   {
+    label: 'CRM atletas',
+    href: '/trainer/crm',
+    icon: 'kanban',
+    match: (pathname) => pathname === '/trainer/crm',
+  },
+  {
     label: 'CRM Gimnasios',
     href: '/trainer/gyms',
     icon: 'gym',
     adminOnly: true,
     match: (pathname) => pathname.startsWith('/trainer/gyms'),
+  },
+  {
+    label: 'CRM entrenadores',
+    href: '/trainer/crm-entrenadores',
+    icon: 'trainer',
+    adminOnly: true,
+    match: (pathname) =>
+      pathname.startsWith('/trainer/crm-entrenadores') || pathname.startsWith('/trainer/staff/'),
   },
 ];
 
@@ -186,7 +204,7 @@ export function TrainerDesktopShell({ children }: TrainerDesktopShellProps) {
               const badgeCount = badgeFor(item);
               return (
                 <Pressable
-                  key={item.href}
+                  key={`${item.label}-${item.href}`}
                   onPress={() => router.push(item.href)}
                   accessibilityLabel={
                     badgeCount > 0

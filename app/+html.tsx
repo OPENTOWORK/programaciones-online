@@ -1,7 +1,7 @@
 import { ScrollViewStyleReset } from 'expo-router/html';
 import { type PropsWithChildren } from 'react';
 
-import { rootThemeCss } from '@/constants/theme';
+import { publicWebRootCss } from '@/constants/theme';
 import { themeBootScript } from '@/constants/appThemes';
 
 export default function Root({ children }: PropsWithChildren) {
@@ -14,7 +14,7 @@ export default function Root({ children }: PropsWithChildren) {
         <style
           dangerouslySetInnerHTML={{
             __html: `
-              ${rootThemeCss('dark')}
+              ${publicWebRootCss()}
               html, body, #root { height: 100%; margin: 0; background: var(--app-background); color: var(--app-text); }
               body { overflow-x: hidden; }
               [data-hide-scrollbar="true"] {

@@ -1669,12 +1669,19 @@ function DayView({
                   {item.dayLabel} · {item.estimatedDuration}
                 </Text>
                 <Text style={styles.dayCardSummary}>
-                  {item.blockCount > 0
-                    ? `${item.blockCount} bloque${item.blockCount === 1 ? '' : 's'} de metcon`
-                    : 'Sin bloques de metcon'}
-                  {item.exerciseCount > 0
-                    ? ` · ${item.exerciseCount} ejercicio${item.exerciseCount === 1 ? '' : 's'} de fuerza`
-                    : ''}
+                  {item.kind === 'rest'
+                    ? 'Día de descanso'
+                    : item.kind === 'pdf'
+                      ? 'PDF adjunto'
+                      : `${
+                          item.blockCount > 0
+                            ? `${item.blockCount} bloque${item.blockCount === 1 ? '' : 's'} de metcon`
+                            : 'Sin bloques de metcon'
+                        }${
+                          item.exerciseCount > 0
+                            ? ` · ${item.exerciseCount} ejercicio${item.exerciseCount === 1 ? '' : 's'} de fuerza`
+                            : ''
+                        }`}
                 </Text>
               </Pressable>
               {expanded && renderItemDetail ? (

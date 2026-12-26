@@ -818,7 +818,11 @@ export default function AthleteDetailScreen() {
         {plansLoading ? (
           <ActivityIndicator color={colors.accent} />
         ) : personalizedGroups.length === 0 ? (
-          <Text style={styles.emptyProgram}>Todavía no has asignado una programación a este atleta.</Text>
+          <Text style={styles.emptyProgram}>
+            {athlete?.currentProgramName
+              ? `Programación de catálogo activa: ${athlete.currentProgramName}.`
+              : 'Todavía no has asignado una programación a este atleta.'}
+          </Text>
         ) : (
           <>
             {planActionError ? <Text style={styles.planActionError}>{planActionError}</Text> : null}

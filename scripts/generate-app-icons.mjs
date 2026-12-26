@@ -1,70 +1,26 @@
 /**
- * Genera iconos, splash, favicon y logo interno a partir de los maestros vectoriales
- * de assets/brand (logotipo TP · PROGLINE).
+ * Genera iconos, splash, favicon y logo interno a partir del icono nuevo
+ * de assets/brand/app-icon-1024.png.
  *
  * Uso: node scripts/generate-app-icons.mjs
  */
+import fs from 'node:fs';
 import path from 'node:path';
 
 import sharp from 'sharp';
 
-import {
-  BRAND_COLORS,
-  assetsDir,
-  centerBrandSvg,
-  loadBrandSvg,
-  placeBrandSvg,
-  renderSvg,
-  svgDocument,
-} from './lib/brandSvg.mjs';
+import { BRAND_COLORS, assetsDir, brandDir, centerBrandSvg, loadBrandSvg, renderSvg, svgDocument } from './lib/brandSvg.mjs';
 
 const CANVAS = 1024;
+const masterIcon = path.join(brandDir, 'app-icon-1024.png');
 const mark = loadBrandSvg('progline-mark.svg');
-const compactLogo = loadBrandSvg('progline-logo-compact.svg');
 
-/** Proporciones del icono de referencia: la TP ocupa ~3/4 del ancho, un pelo por debajo del centro. */
-const ICON_MARK_WIDTH = 0.76;
-const BADGE_MARK_WIDTH = 0.78;
-const BADGE_CORNER_RADIUS = 0.165;
-const OPTICAL_OFFSET_Y = 0.015;
 /** Android recorta el icono adaptativo con máscaras de hasta 66/108 del lienzo (círculo seguro). */
 const ADAPTIVE_MARK_WIDTH = 0.48;
 const ADAPTIVE_SAFE_RADIUS = (66 / 108 / 2) * CANVAS;
+const OPTICAL_OFFSET_Y = 0.015;
 
 const output = (name) => path.join(assetsDir, name);
-
-function fullBleedIconSvg(size) {
-  return svgDocument(
-    size,
-    size,
-    `<rect width="${size}" height="${size}" fill="${BRAND_COLORS.charcoal}"/>` +
-      centerBrandSvg(mark, { canvas: size, widthRatio: ICON_MARK_WIDTH, offsetY: OPTICAL_OFFSET_Y, ink: BRAND_COLORS.white }),
-  );
-}
-
-/** Icono con esquinas redondeadas ya recortadas (logo dentro de la app y favicon). */
-function badgeSvg(size) {
-  return svgDocument(
-    size,
-    size,
-    `<rect width="${size}" height="${size}" rx="${size * BADGE_CORNER_RADIUS}" fill="${BRAND_COLORS.charcoal}"/>` +
-      centerBrandSvg(mark, { canvas: size, widthRatio: BADGE_MARK_WIDTH, offsetY: OPTICAL_OFFSET_Y, ink: BRAND_COLORS.white }),
-  );
-}
-
-function adaptiveLayerSvg({ monochrome }) {
-  return svgDocument(
-    CANVAS,
-    CANVAS,
-    centerBrandSvg(mark, {
-      canvas: CANVAS,
-      widthRatio: ADAPTIVE_MARK_WIDTH,
-      offsetY: OPTICAL_OFFSET_Y,
-      ink: BRAND_COLORS.white,
-      monochrome,
-    }),
-  );
-}
 
 async function assertInsideAdaptiveSafeZone(filePath) {
   const { data, info } = await sharp(filePath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -84,39 +40,48 @@ async function assertInsideAdaptiveSafeZone(filePath) {
 }
 
 /** App Store rechaza iconos con canal alfa: los iconos a sangre se guardan sin transparencia. */
-async function writeOpaque(svg, filePath) {
-  await renderSvg(svg).flatten({ background: BRAND_COLORS.charcoal }).removeAlpha().png().toFile(filePath);
+async function writeOpaqueMaster(filePath) {
+  await sharp(masterIcon).resize(CANVAS, CANVAS).flatten({ background: '#000000' }).removeAlpha().png().toFile(filePath);
 }
 
 async function main() {
-  await writeOpaque(fullBleedIconSvg(CANVAS), output('icon.png'));
-  await writeOpaque(fullBleedIconSvg(CANVAS), output('ios-icon.png'));
+  if (!fs.existsSync(masterIcon)) {
+    throw new Error('Falta assets/brand/app-icon-1024.png');
+  }
 
-  await renderSvg(adaptiveLayerSvg({ monochrome: false })).png().toFile(output('android-icon-foreground.png'));
-  await renderSvg(adaptiveLayerSvg({ monochrome: true })).png().toFile(output('android-icon-monochrome.png'));
-  await assertInsideAdaptiveSafeZone(output('android-icon-foreground.png'));
-  await sharp({ create: { width: CANVAS, height: CANVAS, channels: 3, background: BRAND_COLORS.charcoal } })
+  await writeOpaqueMaster(output('icon.png'));
+  await writeOpaqueMaster(output('ios-icon.png'));
+  await writeOpaqueMaster(output('splash-icon.png'));
+
+  const adaptiveIcon = await sharp(masterIcon).resize(420, 420).png().toBuffer();
+  await sharp({
+    create: { width: CANVAS, height: CANVAS, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+  })
+    .composite([{ input: adaptiveIcon, gravity: 'centre' }])
+    .png()
+    .toFile(output('android-icon-foreground.png'));
+  await sharp({ create: { width: CANVAS, height: CANVAS, channels: 3, background: '#000000' } })
     .png()
     .toFile(output('android-icon-background.png'));
 
-  // Splash: marca + PROGLINE en blanco; app.json fija el ancho con `imageWidth`.
-  const splashWidth = CANVAS;
-  const splashHeight = Math.round((splashWidth * compactLogo.height) / compactLogo.width);
-  await renderSvg(
-    svgDocument(
-      splashWidth,
-      splashHeight,
-      placeBrandSvg(compactLogo, { x: 0, y: 0, width: splashWidth, ink: BRAND_COLORS.white }),
-    ),
-  )
-    .png()
-    .toFile(output('splash-icon.png'));
+  const monochrome = svgDocument(
+    CANVAS,
+    CANVAS,
+    centerBrandSvg(mark, {
+      canvas: CANVAS,
+      widthRatio: ADAPTIVE_MARK_WIDTH,
+      offsetY: OPTICAL_OFFSET_Y,
+      ink: BRAND_COLORS.white,
+      monochrome: true,
+    }),
+  );
+  await renderSvg(monochrome).png().toFile(output('android-icon-monochrome.png'));
+  await assertInsideAdaptiveSafeZone(output('android-icon-foreground.png'));
 
-  const badge = await renderSvg(badgeSvg(512)).png().toBuffer();
-  await sharp(badge).png().toFile(output('app-logo.png'));
-  await sharp(badge).resize(48, 48, { kernel: 'lanczos3' }).png().toFile(output('favicon.png'));
+  await sharp(masterIcon).resize(512, 512).png().toFile(output('app-logo.png'));
+  await sharp(masterIcon).resize(48, 48, { kernel: 'lanczos3' }).png().toFile(output('favicon.png'));
 
-  console.log('Iconos generados en assets/ desde assets/brand/');
+  console.log('Iconos generados en assets/ desde assets/brand/app-icon-1024.png');
 }
 
 main().catch((error) => {

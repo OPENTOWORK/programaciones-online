@@ -61,6 +61,7 @@ export function useTrainerCrmBoard() {
   const [positions, setPositions] = useState<Map<string, CrmLeadPosition>>(new Map());
   const [promotedLeads, setPromotedLeads] = useState<AthleteSummary[]>([]);
   const [cededLeads, setCededLeads] = useState<AthleteSummary[]>([]);
+  const [sharedAdminLeads, setSharedAdminLeads] = useState<AthleteSummary[]>([]);
   const [archivedLeadIds, setArchivedLeadIds] = useState<Set<string>>(new Set());
   const [adminGyms, setAdminGyms] = useState<AdminGymRow[]>([]);
   const [roleNotice, setRoleNotice] = useState<CrmRoleNotice | null>(null);
@@ -85,6 +86,7 @@ export function useTrainerCrmBoard() {
         setPositions(board.positions);
         setPromotedLeads(board.promotedLeads);
         setCededLeads(board.cededLeads);
+        setSharedAdminLeads(board.sharedAdminLeads ?? []);
         setArchivedLeadIds(new Set(board.archivedLeadIds));
         setPersistent(board.persistent);
         if (isAdminRole(user?.role)) {
@@ -114,16 +116,17 @@ export function useTrainerCrmBoard() {
   /** Los promocionados dejan de ser atletas, así que ya no llegan por `useAthletes`. */
   const boardLeads = useMemo<AthleteSummary[]>(() => {
     const cededById = new Map(cededLeads.map((lead) => [lead.id, lead]));
+    const sharedById = new Map(sharedAdminLeads.map((lead) => [lead.id, lead]));
     const withLocalRole = athletes.map((athlete) => {
       const localRole = getLocalLeadRole(athlete.id);
-      const ceded = cededById.get(athlete.id);
+      const assigned = cededById.get(athlete.id) ?? sharedById.get(athlete.id);
       return {
         ...athlete,
         ...(localRole ? { role: localRole } : null),
-        ...(ceded
+        ...(assigned
           ? {
-              assignedTrainerId: ceded.assignedTrainerId,
-              assignedTrainerName: ceded.assignedTrainerName,
+              assignedTrainerId: assigned.assignedTrainerId,
+              assignedTrainerName: assigned.assignedTrainerName,
             }
           : null),
       };
@@ -133,12 +136,18 @@ export function useTrainerCrmBoard() {
       ...withLocalRole,
       ...promotedLeads.filter((lead) => !knownIds.has(lead.id)),
       ...cededLeads.filter((lead) => !knownIds.has(lead.id) && !promotedLeads.some((item) => item.id === lead.id)),
+      ...sharedAdminLeads.filter(
+        (lead) =>
+          !knownIds.has(lead.id) &&
+          !promotedLeads.some((item) => item.id === lead.id) &&
+          !cededLeads.some((item) => item.id === lead.id),
+      ),
     ].filter((lead) => {
       if (archivedLeadIds.has(lead.id)) return false;
       if (!isAdminRole(user?.role) && (lead.id === trainerId || isTrainerRole(lead.role))) return false;
       return true;
     });
-  }, [athletes, promotedLeads, cededLeads, archivedLeadIds, trainerId, user?.role]);
+  }, [athletes, promotedLeads, cededLeads, sharedAdminLeads, archivedLeadIds, trainerId, user?.role]);
 
   const columns = useMemo<CrmColumn[]>(() => {
     const sorted = sortStages(stages);
