@@ -10,13 +10,16 @@ import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
 import { brandColor, brandColors, colors, spacing } from '@/constants/theme';
 import { fontUiRegular, fontUiSemibold } from '@/constants/fonts';
 import { useAuth } from '@/hooks/useAuth';
+import { useShowsAthleteExperience } from '@/hooks/useAthletePreviewMode';
 import { useExerciseVideos } from '@/hooks/useExerciseVideos';
 import { useProgram, useWorkout } from '@/hooks/usePrograms';
 import { useProgramEntitlement } from '@/hooks/usePurchases';
 import { useSessionRunner } from '@/hooks/useSessionRunner';
+import { catalogWorkoutVisibleToAthlete } from '@/lib/athleteScheduleVisibility';
 import { signedUrlForCatalogWorkoutPdf } from '@/lib/catalogWorkoutPdfService';
 import { canEnterHypeCatalogProgram, isPaidHypeCatalogProgram } from '@/lib/hypeCatalog';
 import { formatDayLabel } from '@/lib/programSchedulePreview';
+import { isMetconCatalogProgram } from '@/lib/standardVenueCatalog';
 
 function formatWorkoutMeta(workout: {
   workoutDate?: string;
@@ -46,6 +49,7 @@ export default function WorkoutDetailScreen() {
   const isPreview = preview === '1' || preview === 'true' || isSampleWeek;
   const router = useAppNavigation();
   const { user, isDemoMode } = useAuth();
+  const showsAthleteExperience = useShowsAthleteExperience();
   const { workout, isLoading } = useWorkout(id ?? '');
   const { program: parentProgram } = useProgram(workout?.programId ?? '');
   const hasProgramEntitlement = useProgramEntitlement();
@@ -100,6 +104,21 @@ export default function WorkoutDetailScreen() {
     return <HypeCatalogAccessGate program={parentProgram} />;
   }
 
+  if (
+    !isPreview &&
+    showsAthleteExperience &&
+    !(parentProgram && isMetconCatalogProgram(parentProgram)) &&
+    !catalogWorkoutVisibleToAthlete(workout, date)
+  ) {
+    return (
+      <ScreenWrapper>
+        <Text style={{ color: colors.text, textAlign: 'center', marginTop: 32 }}>
+          Solo puedes ver las sesiones de la semana en curso.
+        </Text>
+      </ScreenWrapper>
+    );
+  }
+
   const pdfStoragePath = workout.schedule?.pdfStoragePath;
 
   if (isPreview) {
@@ -126,6 +145,7 @@ export default function WorkoutDetailScreen() {
           }}
           meta={formatWorkoutMeta(workout).join(' · ')}
           scheduledDateLabel={scheduledDateLabel}
+          programName={parentProgram?.name}
           attachment={
             pdfStoragePath ? (
               <SessionPdfCard
@@ -164,6 +184,7 @@ export default function WorkoutDetailScreen() {
         }}
         meta={formatWorkoutMeta(workout).join(' · ')}
         scheduledDateLabel={scheduledDateLabel}
+        programName={parentProgram?.name}
         attachment={
           pdfStoragePath ? (
             <SessionPdfCard
@@ -177,6 +198,7 @@ export default function WorkoutDetailScreen() {
         feelings={runner.feelings}
         onFeelingsChange={runner.setFeelings}
         onToggleItem={runner.toggleItem}
+        onSetItems={runner.setItems}
         onSave={() => {
           void runner.save(true).then((ok) => {
             if (!ok) return;

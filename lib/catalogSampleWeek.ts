@@ -51,24 +51,57 @@ function mondayKey(dateStr: string) {
   return toLocalDateString(monday);
 }
 
+function calendarDate(workout: Workout) {
+  return workout.schedule?.startDate?.trim() || workout.workoutDate || '';
+}
+
 function weekIdentity(workout: Workout) {
-  if (workout.workoutDate && isAnnualTemplateDate(workout.workoutDate)) {
-    return `annual:${mondayKey(workout.workoutDate)}`;
+  const dateStr = calendarDate(workout);
+  if (dateStr && isAnnualTemplateDate(dateStr)) {
+    return `annual:${mondayKey(dateStr)}`;
   }
-  if (workout.workoutDate && workout.schedule?.recurrence === 'once') {
-    return `once:${mondayKey(workout.workoutDate)}`;
+  if (dateStr && (workout.schedule?.recurrence === 'once' || workout.workoutDate)) {
+    return `once:${mondayKey(dateStr)}`;
   }
   return `block:${workout.weekNumber > 0 ? workout.weekNumber : 1}`;
 }
 
+function weekdayFromLabel(label: string): WeekdayIndex | null {
+  const lower = label.trim().toLowerCase();
+  for (const option of WEEKDAY_OPTIONS) {
+    const name = option.label.toLowerCase();
+    if (lower === name || lower.startsWith(`${name} `) || lower.startsWith(`${name}·`) || lower.startsWith(`${name} ·`)) {
+      return option.index;
+    }
+  }
+  return null;
+}
+
 function weekdaysOf(workout: Workout): WeekdayIndex[] {
-  if (workout.workoutDate && (isAnnualTemplateDate(workout.workoutDate) || workout.schedule?.recurrence === 'once')) {
-    const date = new Date(`${workout.workoutDate.slice(0, 10)}T12:00:00`);
+  const labeled = weekdayFromLabel(workout.dayLabel);
+  if (labeled != null) return [labeled];
+
+  const scheduled = (workout.schedule?.weekdays ?? []).filter(
+    (day): day is WeekdayIndex => day >= 0 && day <= 6,
+  );
+  if (scheduled.length > 0) return scheduled;
+
+  const dateStr = calendarDate(workout);
+  if (dateStr) {
+    const date = new Date(`${dateStr.slice(0, 10)}T12:00:00`);
     if (!Number.isNaN(date.getTime())) return [toWeekdayIndex(date)];
   }
 
-  const schedule = parseScheduleFromWorkout(workout);
-  return schedule.weekdays;
+  return parseScheduleFromWorkout(workout).weekdays;
+}
+
+function trainingDayCount(workouts: Workout[]) {
+  const days = new Set<WeekdayIndex>();
+  for (const workout of workouts) {
+    if (!hasWorkoutContent(workout) || isRestWorkout(workout)) continue;
+    for (const weekday of weekdaysOf(workout)) days.add(weekday);
+  }
+  return days.size;
 }
 
 function toSession(workout: Workout): CatalogSampleSession {
@@ -97,12 +130,13 @@ export function buildCatalogSampleWeek(workouts: Workout[]): CatalogSampleDay[] 
   }
 
   const ranked = [...groups.entries()].sort(([leftKey, leftWorkouts], [rightKey, rightWorkouts]) => {
-    const leftAnnual = leftKey.startsWith('annual:') ? 0 : 1;
-    const rightAnnual = rightKey.startsWith('annual:') ? 0 : 1;
+    const leftDays = trainingDayCount(leftWorkouts);
+    const rightDays = trainingDayCount(rightWorkouts);
+    if (leftDays !== rightDays) return rightDays - leftDays;
+    if (leftWorkouts.length !== rightWorkouts.length) return rightWorkouts.length - leftWorkouts.length;
+    const leftAnnual = leftKey.startsWith('annual:') ? 1 : 0;
+    const rightAnnual = rightKey.startsWith('annual:') ? 1 : 0;
     if (leftAnnual !== rightAnnual) return leftAnnual - rightAnnual;
-    const leftContent = leftWorkouts.some((workout) => hasWorkoutContent(workout) && !isRestWorkout(workout));
-    const rightContent = rightWorkouts.some((workout) => hasWorkoutContent(workout) && !isRestWorkout(workout));
-    if (leftContent !== rightContent) return leftContent ? -1 : 1;
     return leftKey.localeCompare(rightKey);
   });
 
@@ -118,13 +152,9 @@ export function buildCatalogSampleWeek(workouts: Workout[]): CatalogSampleDay[] 
     }
   }
 
-  const occupied = [...byDay.keys()].sort((left, right) => left - right);
-  if (occupied.length === 0) return [];
+  if (byDay.size === 0) return [];
 
-  const first = occupied[0];
-  const last = occupied[occupied.length - 1];
-
-  return WEEKDAY_OPTIONS.filter((option) => option.index >= first && option.index <= last).map((option) => ({
+  return WEEKDAY_OPTIONS.map((option) => ({
     weekday: option.index,
     label: option.label,
     sessions: (byDay.get(option.index) ?? []).sort((left, right) =>

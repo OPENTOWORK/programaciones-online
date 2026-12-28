@@ -284,24 +284,22 @@ export function ProgramSessionsCalendar({
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.athleteHeader}>
-          <View style={styles.athleteHeaderCopy}>
-            <Text style={[styles.athleteTitle, isWeeklyChallenge && styles.athleteTitleWeeklyChallenge]}>
-              {program.name}
+          <Text style={[styles.athleteTitle, isWeeklyChallenge && styles.athleteTitleWeeklyChallenge]}>
+            {program.name}
+          </Text>
+          {showSampleWeek ? (
+            program.description.trim() ? (
+              <Text style={styles.sampleDescription}>{program.description.trim()}</Text>
+            ) : null
+          ) : (
+            <Text style={styles.athleteSubtitle}>
+              {isWeeklyChallenge
+                ? 'Reto semanal para toda la semana. Pulsa el desafío para verlo o completarlo.'
+                : isUserActive
+                  ? 'Ya estás apuntado. Pulsa un día o una sesión para ver tu entreno.'
+                  : 'Consulta el calendario y apúntate si quieres seguir esta programación.'}
             </Text>
-            {showSampleWeek ? (
-              program.description.trim() ? (
-                <Text style={styles.sampleDescription}>{program.description.trim()}</Text>
-              ) : null
-            ) : (
-              <Text style={styles.athleteSubtitle}>
-                {isWeeklyChallenge
-                  ? 'Reto semanal para toda la semana. Pulsa el desafío para verlo o completarlo.'
-                  : isUserActive
-                    ? 'Ya estás apuntado. Pulsa un día o una sesión para ver tu entreno.'
-                    : 'Consulta el calendario y apúntate si quieres seguir esta programación.'}
-              </Text>
-            )}
-          </View>
+          )}
           <View style={styles.athleteHeaderActions}>
             {isUserActive ? (
               <Pressable
@@ -380,6 +378,7 @@ export function ProgramSessionsCalendar({
             draft={emptyDraft}
             isNewSession={false}
             variant="athlete"
+            athleteVisibility="currentWeek"
             onDayPress={(date) => openCalendarDay(router, date)}
             onSessionPress={handleSessionPress}
           />
@@ -485,20 +484,13 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   athleteHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
     gap: spacing.sm,
-  },
-  athleteHeaderCopy: {
-    flex: 1,
-    gap: spacing.xs,
   },
   athleteHeaderActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     flexWrap: 'wrap',
-    justifyContent: 'flex-end',
   },
   athleteTitle: {
     fontFamily: fontUiBold,
@@ -511,7 +503,7 @@ const styles = StyleSheet.create({
     fontFamily: fontUiRegular,
     fontWeight: 'normal',
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 21,
     color: colors.textSecondary,
   },
   sampleLink: {

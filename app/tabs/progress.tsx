@@ -1,5 +1,6 @@
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
+import { BlockLoadsCard } from '@/components/progress/BlockLoadsCard';
 import { BodyMetricsChart } from '@/components/progress/BodyMetricsChart';
 import { MotivationBanner } from '@/components/progress/MotivationBanner';
 import { ProgressOverview } from '@/components/progress/ProgressOverview';
@@ -17,10 +18,10 @@ import { useProgress } from '@/hooks/useProgress';
 
 export default function ProgressScreen() {
   const { user } = useAuth();
-  const { progress, isLoading, refresh } = useProgress();
+  const { progress, isLoading, reload } = useProgress();
   const { history, refresh: refreshMetrics } = usePhysicalProfile();
   useFocusRefresh(() => {
-    refresh();
+    void reload();
     void refreshMetrics();
   });
 
@@ -88,15 +89,35 @@ export default function ProgressScreen() {
           ) : progress.history.length === 0 ? (
             <Text style={styles.emptyText}>Cuando completes entrenamientos, aparecerán aquí.</Text>
           ) : (
-            <View style={styles.historyGrid}>
+            <View style={styles.historyList}>
               {progress.history.map((log) => (
                 <Card key={log.id} style={styles.historyCard}>
-                  <Text style={styles.historyName} numberOfLines={1}>
+                  <Text style={styles.historyName} numberOfLines={2}>
                     {log.workoutName}
                   </Text>
                   <Text style={styles.historyMeta} numberOfLines={1}>
-                    {log.completedAt} · {log.duration}
+                    {[
+                      log.completedAt,
+                      log.duration,
+                      log.completedCount ? `${log.completedCount} ejercicios` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </Text>
+                  {log.results && log.results.length > 0 ? (
+                    <View style={styles.historyResults}>
+                      {log.results.map((result) => (
+                        <View key={result.id} style={styles.historyResult}>
+                          <Text style={styles.historyResultName} numberOfLines={1}>
+                            {result.name}
+                          </Text>
+                          <Text style={styles.historyResultLoad}>{result.summary}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : (
+                    <Text style={styles.historyEmptyResults}>Sin pesos ni repes apuntados</Text>
+                  )}
                 </Card>
               ))}
             </View>
@@ -108,6 +129,11 @@ export default function ProgressScreen() {
             Se actualiza cada vez que registras tus datos físicos
           </Text>
           <BodyMetricsChart entries={history} embedded />
+        </CollapsibleSection>
+
+        <CollapsibleSection title="Cargas" style={styles.sectionCard}>
+          <Text style={styles.sectionLead}>Resultados apuntados en cada ejercicio</Text>
+          <BlockLoadsCard userId={user?.id} />
         </CollapsibleSection>
 
         <CollapsibleSection title="RM" style={styles.sectionCard}>
@@ -164,14 +190,11 @@ const styles = StyleSheet.create({
     ...typography.bodySmall,
     color: colors.textSecondary,
   },
-  historyGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  historyList: {
     gap: spacing.sm,
   },
   historyCard: {
-    width: '48%',
-    flexGrow: 1,
+    width: '100%',
     padding: spacing.sm + 2,
     marginBottom: 0,
   },
@@ -184,5 +207,26 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textMuted,
     marginTop: 2,
+  },
+  historyResults: {
+    gap: 6,
+    marginTop: spacing.sm,
+  },
+  historyResult: {
+    gap: 1,
+  },
+  historyResultName: {
+    ...typography.bodySmall,
+    color: colors.text,
+    fontWeight: '600',
+  },
+  historyResultLoad: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  historyEmptyResults: {
+    ...typography.caption,
+    color: colors.textMuted,
+    marginTop: spacing.sm,
   },
 });

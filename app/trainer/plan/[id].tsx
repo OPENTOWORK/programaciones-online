@@ -20,6 +20,7 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
 import { SessionSheetView } from '@/components/program/SessionSheetView';
+import { ProtectedPdfViewer } from '@/components/workout/ProtectedPdfViewer';
 import { SessionPdfCard } from '@/components/workout/SessionPdfCard';
 import { SessionWorkoutView } from '@/components/workout/SessionWorkoutView';
 import { borderRadius, colors, spacing, typography, withAlpha } from '@/constants/theme';
@@ -42,7 +43,6 @@ import {
   groupPersonalizedPlans,
 } from '@/lib/personalizedPlanGroups';
 import { createEmptyNutritionPlan } from '@/lib/nutritionPlanContent';
-import { openPlanPdf } from '@/lib/openPlanPdf';
 import { pickPlanPdf, type PickedPlanPdf } from '@/lib/planPdfPicker';
 import { importAthletePlanPdfToCalendar, resolvePlanPdfWeekStartDate } from '@/lib/planPdfImportService';
 import { hasSessionBlockContent } from '@/lib/sessionBlockSections';
@@ -123,6 +123,7 @@ export default function TrainerPlanDetailScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [groupSessions, setGroupSessions] = useState<AthletePlan[]>([]);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [pdfViewerOpen, setPdfViewerOpen] = useState(false);
 
   const isNutrition = plan?.planType === 'nutrition';
   const hasStructuredNutrition = Boolean(plan?.nutritionData && plan.nutritionData.meals.length > 0);
@@ -885,6 +886,7 @@ export default function TrainerPlanDetailScreen() {
                 getVideoId={getVideoId}
                 hasVideo={hasVideo}
                 preview
+                programName={plan.title}
                 allowFeedbackVideos={allowsTrainerFeedbackVideos({ planType: plan.planType })}
                 allowBlockComments={plan.planType === 'personalized'}
                 trainerNotes={{ athleteId: plan.athleteId, athletePlanId: plan.id }}
@@ -915,7 +917,7 @@ export default function TrainerPlanDetailScreen() {
                     <Button
                       title="Ver PDF"
                       variant="outline"
-                      onPress={() => void openPlanPdf(plan.pdfUrl!)}
+                      onPress={() => setPdfViewerOpen(true)}
                       style={styles.pdfOpenBtn}
                     />
                     {!isNutrition ? (
@@ -993,7 +995,7 @@ export default function TrainerPlanDetailScreen() {
                     />
                   </View>
                 ) : (
-                  <Text style={styles.pdfHint}>Opcional. El atleta podrá descargar el PDF desde su plan.</Text>
+                  <Text style={styles.pdfHint}>Opcional. El atleta podrá ver el PDF dentro de la app.</Text>
                 )}
               </View>
               <View style={styles.actionsRow}>
@@ -1049,7 +1051,7 @@ export default function TrainerPlanDetailScreen() {
                         />
                       </View>
                     ) : (
-                      <Text style={styles.pdfHint}>Opcional. El atleta podrá descargar el PDF desde su plan.</Text>
+                      <Text style={styles.pdfHint}>Opcional. El atleta podrá ver el PDF dentro de la app.</Text>
                     )}
                   </View>
 
@@ -1088,6 +1090,9 @@ export default function TrainerPlanDetailScreen() {
           onSessionMoveToDate={handleViewCalendarMoveToDate}
           onSessionReorderDay={handleViewCalendarReorderDay}
         />
+      ) : null}
+      {pdfViewerOpen && plan.pdfUrl ? (
+        <ProtectedPdfViewer url={plan.pdfUrl} onClose={() => setPdfViewerOpen(false)} />
       ) : null}
     </ScreenWrapper>
   );

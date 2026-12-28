@@ -10,6 +10,17 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (platform === 'web' && moduleName === 'react-native-compressor') {
     return { type: 'sourceFile', filePath: compressorWebStub };
   }
+  // pako pide './lib/inflate' sin extensión y Metro no encuentra el .js.
+  if (
+    moduleName.startsWith('./') &&
+    !path.extname(moduleName) &&
+    context.originModulePath.includes(`${path.sep}pako${path.sep}`)
+  ) {
+    const candidate = path.join(path.dirname(context.originModulePath), `${moduleName}.js`);
+    if (require('fs').existsSync(candidate)) {
+      return { type: 'sourceFile', filePath: candidate };
+    }
+  }
   if (typeof defaultResolveRequest === 'function') {
     return defaultResolveRequest(context, moduleName, platform);
   }

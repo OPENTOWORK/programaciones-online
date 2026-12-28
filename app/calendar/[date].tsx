@@ -10,6 +10,7 @@ import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { colors, spacing, typography, withAlpha } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
+import { useAthletePreviewEffectiveUser, useShowsAthleteExperience } from '@/hooks/useAthletePreviewMode';
 import { usePrograms } from '@/hooks/usePrograms';
 import { useProgramEntitlement } from '@/hooks/usePurchases';
 import {
@@ -17,6 +18,11 @@ import {
   loadAthleteScheduleSources,
   sessionsForDate,
 } from '@/lib/athleteSchedule';
+import {
+  filterAthleteCalendarItems,
+  isDateVisibleForAthlete,
+  type AthleteScheduleVisibility,
+} from '@/lib/athleteScheduleVisibility';
 import { canEnterHypeCatalogProgram, isPaidHypeCatalogProgram } from '@/lib/hypeCatalog';
 import { filterActivePersonalizedPlanGroups, groupPersonalizedPlans } from '@/lib/personalizedPlanGroups';
 import { formatDayLabel } from '@/lib/programSchedulePreview';
@@ -26,7 +32,10 @@ export default function CalendarDayScreen() {
   const router = useAppNavigation();
   const params = useEmbeddedRouteParams<{ date?: string | string[] }>();
   const date = normalizeRouteParam(params.date);
-  const { user } = useAuth();
+  const { user: authUser } = useAuth();
+  const previewUser = useAthletePreviewEffectiveUser();
+  const user = previewUser ?? authUser;
+  const showsAthleteExperience = useShowsAthleteExperience();
   const { getById } = usePrograms();
   const hasProgramEntitlement = useProgramEntitlement();
   const [loading, setLoading] = useState(true);
@@ -72,6 +81,12 @@ export default function CalendarDayScreen() {
     };
   }, [user?.id, activeProgram?.id, hasProgramEntitlement]);
 
+  const visibility: AthleteScheduleVisibility =
+    activeProgram && plans.length > 0 ? 'mixed' : plans.length > 0 ? 'pastAndPresent' : 'currentWeek';
+  const dateBlocked =
+    showsAthleteExperience &&
+    !isDateVisibleForAthlete(dayDate, visibility === 'mixed' ? 'pastAndPresent' : visibility);
+
   const daySessions = useMemo(() => {
     const items = buildAthleteCalendarItems({
       plans,
@@ -80,8 +95,9 @@ export default function CalendarDayScreen() {
       focusDate: dayDate,
       viewMode: 'day',
     });
-    return { items, sessions: sessionsForDate(items, dayDate) };
-  }, [plans, workouts, activeProgram, dayDate]);
+    const visibleItems = showsAthleteExperience ? filterAthleteCalendarItems(items, visibility) : items;
+    return { items: visibleItems, sessions: sessionsForDate(visibleItems, dayDate) };
+  }, [plans, workouts, activeProgram, dayDate, showsAthleteExperience, visibility]);
 
   return (
     <ScreenWrapper>
@@ -92,6 +108,15 @@ export default function CalendarDayScreen() {
 
       {loading ? (
         <ActivityIndicator color={colors.accent} style={styles.loader} />
+      ) : dateBlocked ? (
+        <Card>
+          <Text style={styles.emptyTitle}>Fecha no disponible</Text>
+          <Text style={styles.emptyText}>
+            {visibility === 'currentWeek'
+              ? 'Solo puedes ver las sesiones de la semana en curso.'
+              : 'Puedes ver las sesiones de esta semana y las anteriores.'}
+          </Text>
+        </Card>
       ) : daySessions.sessions.length === 0 ? (
         <Card>
           <Text style={styles.emptyTitle}>Sin sesiones este día</Text>
@@ -128,6 +153,7 @@ export default function CalendarDayScreen() {
         program={activeProgram}
         assignedPlans={plans}
         title="Calendario completo"
+        athleteVisibility={showsAthleteExperience ? visibility : undefined}
       />
     </ScreenWrapper>
   );

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -27,13 +28,19 @@ export function WorkoutSequenceFullscreen({
   title,
   onExit,
   onCue,
+  onFinished,
 }: {
   sequence: WorkoutSequence;
   title?: string;
   onExit: () => void;
   onCue?: TimerCueHandler;
+  onFinished?: () => void;
 }) {
   const { status, view, next, pause, resume, restart } = useWorkoutSequence(sequence, onCue);
+
+  useEffect(() => {
+    if (status === 'finished') onFinished?.();
+  }, [onFinished, status]);
   const blockTitle = title?.trim();
   const paused = status === 'paused';
   const timed = view.remainingSeconds != null;

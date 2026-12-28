@@ -17,6 +17,11 @@ import { AthleteWeekListView } from '@/components/schedule/AthleteWeekListView';
 
 import { PlanGroupCalendarLegend } from '@/components/program/PlanGroupCalendarLegend';
 import { DayActionsButton } from '@/components/trainer/CalendarDayActionsMenu';
+import {
+  athletePeriodHasVisibleDay,
+  isDateVisibleForAthlete,
+  type AthleteScheduleVisibility,
+} from '@/lib/athleteScheduleVisibility';
 import type { PersonalizedPlanGroup } from '@/lib/personalizedPlanGroups';
 import { selectPlanGroupForSchedulePeriod } from '@/lib/planValidity';
 import type { PopoverAnchor } from '@/components/ui/PopoverMenu';
@@ -143,6 +148,8 @@ interface ScheduleCalendarGridProps {
   /** Semana a la que hacer scroll al cargar (lunes de esa semana). */
   anchorWeekMonday?: Date | null;
   onAnchorWeekLayout?: (weekContainer: RNView) => void;
+  /** Recorta la navegación del atleta: semana en curso, o pasado + presente. */
+  athleteVisibility?: AthleteScheduleVisibility;
 }
 
 const VIEW_MODES: Array<{ id: ScheduleViewMode; label: string }> = [
@@ -633,18 +640,36 @@ export function ScheduleCalendarGrid({
   weekYearStack = false,
   anchorWeekMonday = null,
   onAnchorWeekLayout,
+  athleteVisibility,
 }: ScheduleCalendarGridProps) {
   const anchorWeekRef = useRef<RNView>(null);
   const weeklyChallengeYear = layout === 'weeklyChallenge';
-  const navigate = (direction: -1 | 1) => {
+  const nextFocusDate = (direction: -1 | 1) => {
     if (weekYearStack && viewMode === 'week') {
-      onFocusDateChange(shiftYear(focusDate, direction));
-      return;
+      return shiftYear(focusDate, direction);
     }
-    onFocusDateChange(
-      shiftSchedulePeriod(focusDate, viewMode, direction, { weeklyChallengeYear }),
-    );
+    return shiftSchedulePeriod(focusDate, viewMode, direction, { weeklyChallengeYear });
   };
+  const canNavigate = (direction: -1 | 1) => {
+    if (!athleteVisibility) return true;
+    return athletePeriodHasVisibleDay(nextFocusDate(direction), viewMode, athleteVisibility);
+  };
+  const navigate = (direction: -1 | 1) => {
+    if (!canNavigate(direction)) return;
+    onFocusDateChange(nextFocusDate(direction));
+  };
+  const canOpenDate = (date: Date) =>
+    !athleteVisibility ||
+    isDateVisibleForAthlete(
+      date,
+      athleteVisibility === 'mixed' ? 'pastAndPresent' : athleteVisibility,
+    );
+  const handleDayPress = onDayPress
+    ? (date: Date, dayItems: SchedulePreviewItem[]) => {
+        if (!canOpenDate(date)) return;
+        onDayPress(date, dayItems);
+      }
+    : undefined;
 
   const periods =
     weekYearStack && viewMode === 'week'
@@ -699,7 +724,12 @@ export function ScheduleCalendarGrid({
       </View>
 
       <View style={styles.navRow}>
-        <Pressable onPress={() => navigate(-1)} style={styles.navBtn} accessibilityLabel="Anterior">
+        <Pressable
+          onPress={() => navigate(-1)}
+          disabled={!canNavigate(-1)}
+          style={[styles.navBtn, !canNavigate(-1) && styles.navBtnDisabled]}
+          accessibilityLabel="Anterior"
+        >
           <Ionicons name="chevron-back" size={18} color={colors.textSecondary} />
         </Pressable>
         <Text style={[styles.periodLabel, size === 'large' && styles.periodLabelLarge, size === 'athlete' && styles.periodLabelAthlete]}>
@@ -707,7 +737,12 @@ export function ScheduleCalendarGrid({
             ? `${formatYearLabel(focusDate)} · ${periods.length} semanas`
             : periodLabelFor(focusDate, viewMode, size, weeklyChallengeYear)}
         </Text>
-        <Pressable onPress={() => navigate(1)} style={styles.navBtn} accessibilityLabel="Siguiente">
+        <Pressable
+          onPress={() => navigate(1)}
+          disabled={!canNavigate(1)}
+          style={[styles.navBtn, !canNavigate(1) && styles.navBtnDisabled]}
+          accessibilityLabel="Siguiente"
+        >
           <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
         </Pressable>
       </View>
@@ -741,6 +776,7 @@ export function ScheduleCalendarGrid({
                 focusDate={focusDate}
                 items={items}
                 onWeekPress={(monday) => {
+                  if (!canOpenDate(monday)) return;
                   onWeeklyChallengeWeekSelect?.(monday);
                   onFocusDateChange(monday);
                 }}
@@ -752,7 +788,7 @@ export function ScheduleCalendarGrid({
                 size={size}
                 fit={stretchPeriod}
                 selectedDate={selectedDate}
-                onDayPress={onDayPress}
+                onDayPress={handleDayPress}
                 onDayActionsPress={onDayActionsPress}
                 onSessionPress={onSessionPress}
               />
@@ -767,7 +803,7 @@ export function ScheduleCalendarGrid({
               fill={stretchPeriod && !weekYearStack}
               weekYearStack={weekYearStack}
               selectedDate={selectedDate}
-              onDayPress={onDayPress}
+              onDayPress={handleDayPress}
               onDayActionsPress={onDayActionsPress}
               onSessionPress={onSessionPress}
               expandedItemIds={expandedItemIds}
@@ -791,6 +827,7 @@ export function ScheduleCalendarGrid({
               renderItemDetail={renderItemDetail}
               onSessionMenuPress={onSessionMenuPress}
               sessionSelection={sessionSelection}
+              showStartButton={size === 'athlete'}
             />
           ) : null}
         </View>
@@ -1593,6 +1630,7 @@ function DayView({
   renderItemDetail,
   onSessionMenuPress,
   sessionSelection,
+  showStartButton = false,
 }: {
   fill?: boolean;
   focusDate: Date;
@@ -1611,6 +1649,7 @@ function DayView({
     selectedKeys: ReadonlySet<string>;
     onToggle: (item: SchedulePreviewItem) => void;
   };
+  showStartButton?: boolean;
 }) {
   const dayItems = itemsForDate(items, focusDate);
 
@@ -1638,8 +1677,8 @@ function DayView({
           const selected = canSelect && sessionSelection?.selectedKeys.has(itemKey);
 
           return (
+            <View key={itemKey} style={styles.daySessionBlock}>
             <View
-              key={itemKey}
               style={[styles.dayCard, fill && dayItems.length === 1 && styles.dayCardFill, selected && styles.sessionChipSelected]}
             >
               <View style={styles.dayCardHeader}>
@@ -1687,6 +1726,17 @@ function DayView({
               {expanded && renderItemDetail ? (
                 <View style={styles.dayCardDetail}>{renderItemDetail(item)}</View>
               ) : null}
+            </View>
+            {showStartButton && onSessionPress && item.kind !== 'rest' ? (
+              <Pressable
+                onPress={() => onSessionPress(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`Empezar ${item.name}`}
+                style={({ pressed }) => [styles.startBtn, pressed && styles.startBtnPressed]}
+              >
+                <Text style={styles.startBtnText}>Empezar</Text>
+              </Pressable>
+            ) : null}
             </View>
           );
         })
@@ -1800,6 +1850,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  navBtnDisabled: {
+    opacity: 0.35,
   },
   periodLabel: {
     ...typography.bodySmall,
@@ -2373,8 +2426,29 @@ const styles = StyleSheet.create({
   dayViewFill: {
     flex: 1,
   },
+  daySessionBlock: {
+    gap: spacing.sm,
+  },
   dayCardFill: {
     flex: 1,
+  },
+  startBtn: {
+    marginTop: spacing.sm,
+    minHeight: 44,
+    borderRadius: borderRadius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#D7ECF8',
+    borderWidth: 1,
+    borderColor: '#9FCBE6',
+  },
+  startBtnPressed: {
+    backgroundColor: '#C5E3F4',
+  },
+  startBtnText: {
+    ...typography.bodySmall,
+    color: '#2F6F9A',
+    fontWeight: '700',
   },
   dayEmpty: {
     alignItems: 'center',

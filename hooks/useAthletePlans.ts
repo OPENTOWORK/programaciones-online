@@ -38,8 +38,9 @@ export function useMyAthletePlans(planType?: AthletePlanType) {
 
       const previewingCededAthlete =
         preview.enabled && preview.simulateCededAthlete && Boolean(preview.previewSubject);
+      const previewingOwnAthleteView = preview.enabled && !preview.simulateCededAthlete;
 
-      if (user && isAdminRole(user.role) && !previewingCededAthlete) {
+      if (user && isAdminRole(user.role) && !previewingCededAthlete && !previewingOwnAthleteView) {
         setPlans((current) => (current.length === 0 ? current : []));
         setError((current) => (current === null ? current : null));
         setIsLoading((current) => (current ? false : current));

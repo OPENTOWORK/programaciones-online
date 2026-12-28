@@ -55,7 +55,8 @@ export function ExerciseVideoPanel({
 
 const styles = StyleSheet.create({
   card: {
-    marginBottom: spacing.md,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
     padding: spacing.md,
     borderColor: withAlpha(colors.accent, '55'),
     backgroundColor: colors.surface,

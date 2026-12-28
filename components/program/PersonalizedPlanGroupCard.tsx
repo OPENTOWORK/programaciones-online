@@ -34,7 +34,7 @@ export function PersonalizedPlanGroupCard({ group }: PersonalizedPlanGroupCardPr
         </View>
       </View>
 
-      <AthleteScheduleCalendar assignedPlans={group.sessions} hideHeader />
+      <AthleteScheduleCalendar assignedPlans={group.sessions} hideHeader athleteVisibility="pastAndPresent" />
 
       {group.sessions.length === 1 ? (
         <View style={styles.preview}>

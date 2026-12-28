@@ -228,7 +228,16 @@ export async function fetchAthletes(options?: {
 
   if (!data) return [];
 
-  const athleteIds = data.map((row) => row.id as string);
+  let visibleRows = data;
+  if (isTrainerOnlyRole(options?.role) && options?.trainerId) {
+    const assignedIds = await fetchAssignedAthleteIds(options.trainerId);
+    visibleRows = visibleRows.filter((row) => assignedIds.has(row.id as string));
+  } else if (isAdminRole(options?.role) && options?.trainerId && !options.includeAssignedToOthers) {
+    const assignedToOthers = await fetchAthleteIdsAssignedToOtherTrainers(options.trainerId);
+    visibleRows = visibleRows.filter((row) => !assignedToOthers.has(row.id as string));
+  }
+
+  const athleteIds = visibleRows.map((row) => row.id as string);
   const programNames = new Map<string, string>();
 
   if (athleteIds.length > 0) {
@@ -248,7 +257,7 @@ export async function fetchAthletes(options?: {
 
   const alertsByAthlete = await fetchTrainerAthleteAlerts(athleteIds);
 
-  let athletes = data.map((row) => {
+  return visibleRows.map((row) => {
     const athlete = mapAthleteRow(row, programNames.get(row.id as string));
     const alerts = alertsByAthlete[row.id as string];
     return {
@@ -257,16 +266,6 @@ export async function fetchAthletes(options?: {
       unansweredCount: alerts?.total ?? 0,
     };
   });
-
-  if (isTrainerOnlyRole(options?.role) && options?.trainerId) {
-    const assignedIds = await fetchAssignedAthleteIds(options.trainerId);
-    athletes = athletes.filter((athlete) => assignedIds.has(athlete.id));
-  } else if (isAdminRole(options?.role) && options?.trainerId && !options.includeAssignedToOthers) {
-    const assignedToOthers = await fetchAthleteIdsAssignedToOtherTrainers(options.trainerId);
-    athletes = athletes.filter((athlete) => !assignedToOthers.has(athlete.id));
-  }
-
-  return athletes;
 }
 
 /** Perfiles de atleta por id, con programa activo y alertas. */

@@ -1,5 +1,8 @@
-import type { ProgressData, WorkoutLog } from '@/lib/types';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import type { ProgressData, WorkoutLog, WorkoutLogResult } from '@/lib/types';
 import { collectScheduledRestDayKeysForUser } from '@/lib/athleteSchedule';
+import { formatBlockLoad, parseBlockLoad } from '@/lib/blockLoad';
 import { toLocalDateString } from '@/lib/sessionSchedule';
 
 const RECENT_HISTORY_LIMIT = 6;
@@ -92,6 +95,46 @@ function calculateStreak(logDates: Date[], restDayKeys: ReadonlySet<string>) {
   return streak;
 }
 
+async function attachHistoryResults(
+  supabase: SupabaseClient,
+  history: WorkoutLog[],
+): Promise<WorkoutLog[]> {
+  if (history.length === 0) return history;
+
+  const { data, error } = await supabase
+    .from('session_log_block_comments')
+    .select('id, workout_log_id, block_key, result')
+    .in(
+      'workout_log_id',
+      history.map((log) => log.id),
+    )
+    .not('result', 'is', null);
+
+  if (error || !data) return history.map((log) => ({ ...log, results: [] }));
+
+  const resultsByLog = new Map<string, Array<WorkoutLogResult & { blockKey: string }>>();
+  for (const row of data) {
+    const load = parseBlockLoad(row.result as string | null);
+    if (!load) continue;
+    const logId = row.workout_log_id as string;
+    const list = resultsByLog.get(logId) ?? [];
+    list.push({
+      id: row.id as string,
+      blockKey: (row.block_key as string | null) ?? '',
+      name: load.label || 'Ejercicio',
+      summary: formatBlockLoad(load),
+    });
+    resultsByLog.set(logId, list);
+  }
+
+  return history.map((log) => ({
+    ...log,
+    results: (resultsByLog.get(log.id) ?? [])
+      .sort((left, right) => left.blockKey.localeCompare(right.blockKey, 'es'))
+      .map(({ blockKey: _blockKey, ...result }) => result),
+  }));
+}
+
 export async function fetchProgressData(userId: string): Promise<ProgressData> {
   const { getSupabase } = await import('@/lib/supabase');
   const supabase = getSupabase();
@@ -104,7 +147,7 @@ export async function fetchProgressData(userId: string): Promise<ProgressData> {
   const [{ data: logs }, { data: activeProgram }] = await Promise.all([
     supabase
       .from('workout_logs')
-      .select('id, workout_id, workout_name, duration, completed_at, scheduled_date')
+      .select('id, workout_id, workout_name, duration, completed_at, scheduled_date, completed_items')
       .eq('user_id', userId)
       .not('completed_at', 'is', null)
       .order('completed_at', { ascending: false }),
@@ -130,13 +173,17 @@ export async function fetchProgressData(userId: string): Promise<ProgressData> {
   const adherence =
     weeklyTarget > 0 ? Math.min(100, Math.round((weeklyCompleted / weeklyTarget) * 100)) : 0;
 
-  const history: WorkoutLog[] = parsedLogs.slice(0, RECENT_HISTORY_LIMIT).map((log) => ({
-    id: log.id,
-    workoutId: log.workout_id ?? '',
-    workoutName: log.workout_name,
-    completedAt: log.scheduled_date || toLocalDateString(log.completedDate),
-    duration: log.duration ?? '—',
-  }));
+  const history: WorkoutLog[] = await attachHistoryResults(
+    supabase,
+    parsedLogs.slice(0, RECENT_HISTORY_LIMIT).map((log) => ({
+      id: log.id,
+      workoutId: log.workout_id ?? '',
+      workoutName: log.workout_name,
+      completedAt: log.scheduled_date || toLocalDateString(log.completedDate),
+      duration: log.duration ?? '—',
+      completedCount: Array.isArray(log.completed_items) ? log.completed_items.length : 0,
+    })),
+  );
 
   const streakRestRangeStart =
     parsedLogs.length > 0

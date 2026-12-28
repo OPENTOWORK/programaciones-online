@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { ProtectedPdfViewer } from '@/components/workout/ProtectedPdfViewer';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { colors, spacing, typography, withAlpha } from '@/constants/theme';
-import { openPlanPdf } from '@/lib/openPlanPdf';
 
 interface SessionPdfCardProps {
   fileName?: string;
@@ -24,12 +24,13 @@ export function SessionPdfCard({
 }: SessionPdfCardProps) {
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [viewerUrl, setViewerUrl] = useState<string | null>(null);
 
   const open = async () => {
     setError(null);
     const direct = url;
     if (direct) {
-      await openPlanPdf(direct);
+      setViewerUrl(direct);
       return;
     }
 
@@ -42,7 +43,7 @@ export function SessionPdfCard({
         setError('No se pudo abrir el PDF. Inténtalo de nuevo más tarde.');
         return;
       }
-      await openPlanPdf(resolved);
+      setViewerUrl(resolved);
     } catch {
       setError('No se pudo abrir el PDF. Inténtalo de nuevo más tarde.');
     } finally {
@@ -63,6 +64,7 @@ export function SessionPdfCard({
       <Button title="Ver PDF" onPress={() => void open()} loading={opening} style={styles.button} />
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      {viewerUrl ? <ProtectedPdfViewer url={viewerUrl} onClose={() => setViewerUrl(null)} /> : null}
     </Card>
   );
 }

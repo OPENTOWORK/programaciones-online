@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -19,6 +19,7 @@ import {
   DEFAULT_WORKOUT_TIMER_SETTINGS,
   workoutTimerSettingsFromParams,
 } from '@/lib/athleteWorkoutTimer';
+import { markBlockTimerCompleted } from '@/lib/blockTimerCompletion';
 import { workoutBlockTimerFromRouteParam } from '@/lib/workoutBlockTimer';
 
 type TimerPhase = 'setup' | 'countdown' | 'run';
@@ -35,12 +36,16 @@ export default function WorkoutTimerScreen() {
     interval?: string;
     title?: string;
     block?: string;
+    sessionKey?: string;
+    blockKey?: string;
   }>();
 
   // Abierto desde un bloque del entreno: llega configurado y arranca sin pasar por los ajustes.
   const preset = useMemo(() => workoutTimerSettingsFromParams(params), [params]);
   const blockTitle = typeof params.title === 'string' ? params.title : undefined;
   const blockParam = typeof params.block === 'string' ? params.block : undefined;
+  const sessionKey = typeof params.sessionKey === 'string' ? params.sessionKey : '';
+  const blockKey = typeof params.blockKey === 'string' ? params.blockKey : '';
   const sequence = useMemo(
     () => workoutBlockTimerFromRouteParam(blockParam)?.sequence ?? null,
     [blockParam],
@@ -62,10 +67,21 @@ export default function WorkoutTimerScreen() {
     setPhase('countdown');
   }, [reset]);
 
+  const markBlockDone = useCallback(() => {
+    markBlockTimerCompleted(sessionKey, blockKey);
+  }, [blockKey, sessionKey]);
+
+  useEffect(() => {
+    if (!sequence && timer.status === 'finished') markBlockDone();
+  }, [markBlockDone, sequence, timer.status]);
+
   const handleExit = useCallback(() => {
+    const countUpFinished =
+      !sequence && settings.direction === 'up' && (timer.status === 'running' || timer.status === 'paused');
+    if (countUpFinished || timer.status === 'finished') markBlockDone();
     reset();
     navigation.back();
-  }, [navigation, reset]);
+  }, [markBlockDone, navigation, reset, sequence, settings.direction, timer.status]);
 
   const handleOpenSettings = useCallback(() => {
     reset();
@@ -85,6 +101,7 @@ export default function WorkoutTimerScreen() {
         title={blockTitle}
         onExit={handleExit}
         onCue={cue}
+        onFinished={markBlockDone}
       />
     );
   }

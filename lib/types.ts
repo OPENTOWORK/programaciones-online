@@ -118,12 +118,20 @@ export interface SavedMetcon {
   savedAt: string;
 }
 
+export interface WorkoutLogResult {
+  id: string;
+  name: string;
+  summary: string;
+}
+
 export interface WorkoutLog {
   id: string;
   workoutId: string;
   workoutName: string;
   completedAt: string;
   duration: string;
+  completedCount?: number;
+  results?: WorkoutLogResult[];
 }
 
 export interface ProgressData {

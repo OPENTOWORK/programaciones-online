@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
     TrainerExerciseNoteModal,
@@ -12,6 +12,9 @@ import { Input } from '@/components/ui/Input';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { BlockCommentField } from '@/components/workout/BlockCommentField';
+import { BlockLoadField } from '@/components/workout/BlockLoadField';
+import { SessionResultsPanel } from '@/components/workout/SessionResultsPanel';
+import { WorkoutPdfButton } from '@/components/workout/WorkoutPdfButton';
 import { ExerciseRow } from '@/components/workout/ExerciseRow';
 import { ExerciseVideoPanel } from '@/components/workout/ExerciseVideoPanel';
 import { SessionLogVideos } from '@/components/workout/SessionLogVideos';
@@ -22,10 +25,12 @@ import { fontUiBold, fontUiRegular, fontUiSemibold } from '@/constants/fonts';
 import { useSessionBlockComments } from '@/hooks/useSessionBlockComments';
 import type { SessionWorkoutContent } from '@/hooks/useSessionRunner';
 import { useSessionVideos } from '@/hooks/useSessionVideos';
+import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { useTrainerExerciseNotes } from '@/hooks/useTrainerExerciseNotes';
-import { normalizeExerciseName } from '@/lib/exerciseName';
+import { readCompletedBlockTimers, subscribeBlockTimerCompletion } from '@/lib/blockTimerCompletion';
 import { formatSessionSectionTitle } from '@/lib/personalizedPlanContent';
-import type { ChecklistItem } from '@/lib/sessionChecklist';
+import { buildWorkoutChecklist, type ChecklistItem } from '@/lib/sessionChecklist';
+import type { SessionBlockComment } from '@/lib/sessionBlockCommentService';
 import type { SessionVideoSource } from '@/lib/sessionVideoPicker';
 import type { SessionLogVideo } from '@/lib/sessionVideoService';
 import {
@@ -49,11 +54,14 @@ interface SessionWorkoutViewProps {
   workout: SessionWorkoutContent;
   meta: string;
   scheduledDateLabel?: string;
+  /** Nombre de la programación o del plan, para la cabecera del PDF. */
+  programName?: string;
   checklist: ChecklistItem[];
   completed: Record<string, boolean>;
   feelings: string;
   onFeelingsChange: (value: string) => void;
   onToggleItem: (key: string) => void;
+  onSetItems?: (keys: string[], checked: boolean) => void;
   onSave: () => void;
   saving: boolean;
   loadingLog?: boolean;
@@ -88,11 +96,13 @@ export function SessionWorkoutView({
   workout,
   meta,
   scheduledDateLabel,
+  programName,
   checklist,
   completed,
   feelings,
   onFeelingsChange,
   onToggleItem,
+  onSetItems,
   onSave,
   saving,
   loadingLog = false,
@@ -114,9 +124,51 @@ export function SessionWorkoutView({
   trainerNotes,
 }: SessionWorkoutViewProps) {
   const [activeVideo, setActiveVideo] = useState<ActiveVideo | null>(null);
+  const timerSessionKey = [
+    preview ? 'preview' : 'live',
+    logId ?? '',
+    workout.sessionNumber ?? '',
+    workout.name,
+    scheduledDateLabel ?? '',
+  ].join('|');
+  const [completedTimerBlocks, setCompletedTimerBlocks] = useState(() =>
+    readCompletedBlockTimers(timerSessionKey),
+  );
+  const refreshCompletedTimerBlocks = useCallback(() => {
+    setCompletedTimerBlocks(readCompletedBlockTimers(timerSessionKey));
+  }, [timerSessionKey]);
+  useFocusRefresh(refreshCompletedTimerBlocks);
+  useEffect(() => subscribeBlockTimerCompletion(refreshCompletedTimerBlocks), [refreshCompletedTimerBlocks]);
   const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [previewCompleted, setPreviewCompleted] = useState<Record<string, boolean>>({});
+  const [openResultBlocks, setOpenResultBlocks] = useState<Record<string, boolean>>({});
+  const [previewResults, setPreviewResults] = useState<Record<string, string>>({});
+  const liveSaveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const pendingLiveSaves = useRef<Record<string, string>>({});
   const locked = readOnly || preview;
+  const sessionChecklist = checklist.length > 0 ? checklist : buildWorkoutChecklist(workout);
+  const shownCompleted = preview ? previewCompleted : completed;
+  const toggleShownItem = (key: string) => {
+    if (readOnly) return;
+    if (preview) {
+      setPreviewCompleted((current) => ({ ...current, [key]: !current[key] }));
+      return;
+    }
+    onToggleItem(key);
+  };
+  const setShownItems = (keys: string[], checked: boolean) => {
+    if (readOnly || keys.length === 0) return;
+    if (preview) {
+      setPreviewCompleted((current) => {
+        const next = { ...current };
+        for (const key of keys) next[key] = checked;
+        return next;
+      });
+      return;
+    }
+    onSetItems?.(keys, checked);
+  };
 
   const {
     videos,
@@ -137,9 +189,24 @@ export function SessionWorkoutView({
     savingBlockKey,
     error: blockCommentsError,
     saveText,
+    saveResult,
     uploadAudio,
     removeAudio,
   } = useSessionBlockComments(logId, userId);
+  const saveResultRef = useRef(saveResult);
+  const ensureLogRef = useRef(ensureLog);
+  saveResultRef.current = saveResult;
+  ensureLogRef.current = ensureLog;
+  useEffect(() => {
+    const timers = liveSaveTimers.current;
+    const pending = pendingLiveSaves.current;
+    return () => {
+      for (const timer of Object.values(timers)) clearTimeout(timer);
+      for (const [itemKey, result] of Object.entries(pending)) {
+        void saveResultRef.current(itemKey, result, ensureLogRef.current);
+      }
+    };
+  }, []);
 
   const exerciseNotes = useTrainerExerciseNotes({
     athleteId: trainerNotes?.athleteId,
@@ -163,7 +230,7 @@ export function SessionWorkoutView({
     return keys;
   }, [videos]);
 
-  const completedTotal = checklist.filter((item) => completed[item.key]).length;
+  const completedTotal = sessionChecklist.filter((item) => shownCompleted[item.key]).length;
   const total = checklist.length;
   const metaParts = [scheduledDateLabel, meta]
     .filter(Boolean)
@@ -237,6 +304,61 @@ export function SessionWorkoutView({
     />
   );
 
+  const shownComments = useMemo(() => {
+    if (!preview) return commentsByKey;
+    const next = new Map<string, SessionBlockComment>(commentsByKey);
+    for (const [blockKey, result] of Object.entries(previewResults)) {
+      const existing = next.get(blockKey);
+      next.set(blockKey, {
+        id: existing?.id ?? `preview-${blockKey}`,
+        workoutLogId: existing?.workoutLogId ?? '',
+        userId: existing?.userId ?? userId ?? '',
+        blockKey,
+        text: existing?.text,
+        result: result || undefined,
+        audioUrl: existing?.audioUrl,
+        audioFileName: existing?.audioFileName,
+        audioMimeType: existing?.audioMimeType,
+        audioDurationSeconds: existing?.audioDurationSeconds,
+        updatedAt: existing?.updatedAt,
+      });
+    }
+    return next;
+  }, [commentsByKey, preview, previewResults, userId]);
+
+  const saveExerciseLoad = (itemKey: string, result: string) => {
+    if (readOnly) return;
+    if (preview) {
+      setPreviewResults((current) => ({ ...current, [itemKey]: result }));
+      return;
+    }
+    if (!userId) return;
+    const timers = liveSaveTimers.current;
+    pendingLiveSaves.current[itemKey] = result;
+    if (timers[itemKey]) clearTimeout(timers[itemKey]);
+    timers[itemKey] = setTimeout(() => {
+      const next = pendingLiveSaves.current[itemKey];
+      delete pendingLiveSaves.current[itemKey];
+      delete timers[itemKey];
+      if (next == null) return;
+      void saveResult(itemKey, next, ensureLog).then(handleBlockCommentLog);
+    }, 280);
+  };
+
+  const renderExerciseLoad = (itemKey: string, exerciseName: string) => (
+    <BlockLoadField
+      key={`load-${itemKey}`}
+      blockKey={itemKey}
+      blockLabel={exerciseName}
+      comment={shownComments.get(itemKey)}
+      variant="summary"
+      onSaveLoad={() => undefined}
+    />
+  );
+
+  const renderAfterBlock = (blockKey: string) =>
+    allowBlockComments ? renderBlockComment(blockKey) : null;
+
   const renderTrainerExerciseNotes = (
     target: { name: string; exerciseKey: string },
     context?: { sessionVideoId?: string; contextLabel?: string },
@@ -295,13 +417,27 @@ export function SessionWorkoutView({
 
   const sectionProps = (sectionKey: string) => ({
     sectionKey,
-    completedItems: completed,
-    onToggleItem: locked ? undefined : onToggleItem,
-    onExercisePress: (name: string, aimharderEjerId?: number, youtubeVideoId?: string) =>
-      openExerciseVideo(`block:${normalizeExerciseName(name)}`, name, aimharderEjerId, youtubeVideoId),
+    completedItems: shownCompleted,
+    showChecklist: false,
+    sectionItemKeys: sessionChecklist.filter((item) => item.section === sectionKey).map((item) => item.key),
+    onExercisePress: (
+      name: string,
+      aimharderEjerId?: number,
+      youtubeVideoId?: string,
+      itemKey?: string,
+    ) => openExerciseVideo(itemKey || name, name, aimharderEjerId, youtubeVideoId),
     hasExerciseVideo: (name: string, aimharderEjerId?: number, youtubeVideoId?: string) =>
       hasVideo(name, aimharderEjerId, youtubeVideoId),
     activeExerciseName: activeVideo?.name,
+    activeVideoKey: activeVideo?.key,
+    renderExerciseVideo: (itemKey: string) =>
+      activeVideo?.key === itemKey ? (
+        <ExerciseVideoPanel
+          exerciseName={activeVideo.name}
+          youtubeVideoId={activeVideo.videoId}
+          onClose={() => setActiveVideo(null)}
+        />
+      ) : null,
     onSendExerciseVideo:
       locked || !allowFeedbackVideos
         ? undefined
@@ -310,9 +446,33 @@ export function SessionWorkoutView({
           },
     uploadingExerciseKey: locked ? null : uploadingExerciseKey,
     sentExerciseKeys: locked ? undefined : sentExerciseKeys,
-    renderAfterBlock: allowBlockComments ? renderBlockComment : undefined,
+    renderAfterBlock,
+    renderBlockResults: (blockKey: string) => (
+      <SessionResultsPanel
+        items={sessionChecklist.filter(
+          (item) =>
+            (item.key === blockKey || item.key.startsWith(`${blockKey}:`)) &&
+            !/^(descanso|rest)\b/i.test(item.label.trim()),
+        )}
+        commentsByKey={shownComments}
+        completedItems={shownCompleted}
+        open={Boolean(openResultBlocks[blockKey])}
+        readOnly={readOnly && !preview}
+        disabled={readOnly || (!preview && !userId)}
+        savingBlockKey={savingBlockKey}
+        onToggle={() =>
+          setOpenResultBlocks((current) => ({ ...current, [blockKey]: !current[blockKey] }))
+        }
+        onToggleItem={readOnly ? undefined : toggleShownItem}
+        onToggleItems={readOnly ? undefined : setShownItems}
+        onSaveLoad={saveExerciseLoad}
+      />
+    ),
+    renderExerciseLoad,
     // El crono acompaña al entreno en marcha, no al registro que ya cerró el atleta.
     showBlockTimers: !readOnly || preview,
+    timerSessionKey,
+    completedTimerBlocks,
     renderExerciseExtra: exerciseNotes.enabled
       ? (exerciseName: string) => renderExerciseNotes(exerciseName)
       : undefined,
@@ -331,6 +491,21 @@ export function SessionWorkoutView({
         {metaParts.length > 0 ? (
           <Text style={styles.meta}>{metaParts.join('  ·  ')}</Text>
         ) : null}
+        <WorkoutPdfButton
+          source={{
+            programName,
+            title: workout.name,
+            dateLabel: scheduledDateLabel,
+            duration: workout.estimatedDuration,
+            warmup: workout.warmup,
+            main: workout.main,
+            core: workout.core,
+            cooldown: workout.cooldown,
+            sessionNumber: workout.sessionNumber,
+            kind: workout.kind,
+            exercises: workout.exercises,
+          }}
+        />
       </View>
 
       {total > 0 && !preview ? (
@@ -358,14 +533,6 @@ export function SessionWorkoutView({
 
       {attachment}
 
-      {activeVideo ? (
-        <ExerciseVideoPanel
-          exerciseName={activeVideo.name}
-          youtubeVideoId={activeVideo.videoId}
-          onClose={() => setActiveVideo(null)}
-        />
-      ) : null}
-
       <WorkoutSection title="Calentamiento" content={workout.warmup} icon="warmup" {...sectionProps('warmup')} />
       <WorkoutSection
         title={formatSessionSectionTitle(workout.sessionNumber, workout.name, workout.kind)}
@@ -383,7 +550,24 @@ export function SessionWorkoutView({
       !workout.main?.trim() &&
       !workout.core?.trim() ? (
         <View>
-          <SectionHeader title="Ejercicios" subtitle={`${workout.exercises.length} ejercicios`} />
+          <View style={styles.exerciseHeader}>
+            <SectionHeader title="Ejercicios" subtitle={`${workout.exercises.length} ejercicios`} />
+          </View>
+          <SessionResultsPanel
+            items={sessionChecklist.filter((item) => item.section === 'exercises')}
+            commentsByKey={shownComments}
+            completedItems={shownCompleted}
+            open={Boolean(openResultBlocks.exercises)}
+            readOnly={readOnly && !preview}
+            disabled={readOnly || (!preview && !userId)}
+            savingBlockKey={savingBlockKey}
+            onToggle={() =>
+              setOpenResultBlocks((current) => ({ ...current, exercises: !current.exercises }))
+            }
+            onToggleItem={readOnly ? undefined : toggleShownItem}
+            onToggleItems={readOnly ? undefined : setShownItems}
+            onSaveLoad={saveExerciseLoad}
+          />
           {workout.exercises.map((exercise) => {
             const key = `ex:${exercise.id}`;
             const isVideoActive = activeVideo?.key === exercise.id;
@@ -391,10 +575,10 @@ export function SessionWorkoutView({
               <View key={exercise.id} style={styles.exerciseBlock}>
                 <ExerciseRow
                   exercise={exercise}
-                  completed={!!completed[key]}
+                  completed={!!shownCompleted[key]}
+                  showCheckbox={false}
                   hasVideo={hasVideo(exercise.name, exercise.aimharderEjerId, exercise.youtubeVideoId)}
                   isVideoActive={isVideoActive}
-                  onToggle={locked ? undefined : () => onToggleItem(key)}
                   onOpenVideo={() =>
                     openExerciseVideo(
                       exercise.id,
@@ -412,6 +596,15 @@ export function SessionWorkoutView({
                   hasSentVideo={!locked && sentExerciseKeys.has(key)}
                   renderExtra={renderExerciseNotes(exercise.name)}
                 />
+                {renderExerciseLoad(key, exercise.name)}
+                {activeVideo?.key === exercise.id ? (
+                  <ExerciseVideoPanel
+                    exerciseName={activeVideo.name}
+                    youtubeVideoId={activeVideo.videoId}
+                    onClose={() => setActiveVideo(null)}
+                  />
+                ) : null}
+                {renderAfterBlock(key)}
               </View>
             );
           })}
@@ -629,6 +822,17 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   exerciseBlock: { marginBottom: spacing.xs },
+  exerciseHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  markAllText: {
+    ...typography.caption,
+    color: colors.accent,
+    fontWeight: '600',
+  },
   feelingsCard: { marginTop: spacing.md },
   feelingsLabel: {
     ...typography.caption,

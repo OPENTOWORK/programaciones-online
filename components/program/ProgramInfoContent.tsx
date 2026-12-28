@@ -9,6 +9,8 @@ import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SessionCardActions } from '@/components/program/SessionCardActions';
 import { goalLabels, levelColors, statusColors, colors, spacing, typography } from '@/constants/theme';
+import { workoutOccursInCurrentWeek } from '@/lib/athleteScheduleVisibility';
+import { isMetconCatalogProgram } from '@/lib/standardVenueCatalog';
 import { startUserProgram, isProgramActiveForUser } from '@/lib/userProgramService';
 import type { Program, UserProfile, Workout } from '@/lib/types';
 
@@ -52,6 +54,10 @@ export function ProgramInfoContent({
 
   const isLocked = program.status === 'bloqueada';
   const isUserActive = isProgramActiveForUser(program.id, user?.currentPrograms, user?.currentProgramId);
+  const visibleWorkouts =
+    canEdit || isMetconCatalogProgram(program)
+      ? workouts
+      : workouts.filter((workout) => workoutOccursInCurrentWeek(workout));
 
   const handleStart = async () => {
     if (isLocked || !workouts[0]) return;
@@ -155,10 +161,17 @@ export function ProgramInfoContent({
 
       {isLoadingWorkouts ? (
         <ActivityIndicator color={colors.accent} style={styles.loader} />
-      ) : workouts.length > 0 ? (
+      ) : visibleWorkouts.length > 0 ? (
         <>
-          <SectionHeader title="Sesiones" subtitle={`${workouts.length} sesiones disponibles`} />
-          {workouts.map((workout) => {
+          <SectionHeader
+            title="Sesiones"
+            subtitle={
+              canEdit || isMetconCatalogProgram(program)
+                ? `${visibleWorkouts.length} sesiones disponibles`
+                : `${visibleWorkouts.length} sesiones de esta semana`
+            }
+          />
+          {visibleWorkouts.map((workout) => {
             const modality = sessionModality(workout);
             return (
             <Card key={workout.id} style={styles.sessionCard}>
@@ -190,7 +203,9 @@ export function ProgramInfoContent({
           <Text style={styles.emptySessionsText}>
             {canEdit
               ? 'Crea la primera sesión con el botón de abajo.'
-              : 'Esta programación aún no tiene entrenos publicados.'}
+              : workouts.length > 0
+                ? 'Esta semana no hay sesiones publicadas.'
+                : 'Esta programación aún no tiene entrenos publicados.'}
           </Text>
         </Card>
       )}

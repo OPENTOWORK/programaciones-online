@@ -1,3 +1,4 @@
+import { parseBlockLoad, type BlockLoad } from '@/lib/blockLoad';
 import { prepareAudioForUpload, preparedToArrayBuffer } from '@/lib/prepareUploadMedia';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 import type { FeedbackAttachmentDraft } from '@/lib/trainerFeedbackMediaService';
@@ -8,6 +9,7 @@ export interface SessionBlockComment {
   userId: string;
   blockKey: string;
   text?: string;
+  result?: string;
   audioUrl?: string;
   audioFileName?: string;
   audioMimeType?: string;
@@ -18,6 +20,10 @@ export interface SessionBlockComment {
 const TABLE = 'session_log_block_comments';
 const BUCKET = 'session-block-audio';
 const SIGNED_URL_TTL = 60 * 60;
+const COMMENT_SELECT =
+  'id, workout_log_id, user_id, block_key, text, result, audio_storage_path, audio_file_name, audio_mime_type, audio_duration_seconds, updated_at';
+const COMMENT_SELECT_LEGACY =
+  'id, workout_log_id, user_id, block_key, text, audio_storage_path, audio_file_name, audio_mime_type, audio_duration_seconds, updated_at';
 
 const demoComments = new Map<string, SessionBlockComment>();
 
@@ -68,6 +74,7 @@ function mapRow(
     userId: row.user_id as string,
     blockKey: row.block_key as string,
     text: (row.text as string | null) ?? undefined,
+    result: (row.result as string | null) ?? undefined,
     audioUrl,
     audioFileName: (row.audio_file_name as string | null) ?? undefined,
     audioMimeType: (row.audio_mime_type as string | null) ?? undefined,
@@ -81,6 +88,48 @@ function hasContent(comment?: SessionBlockComment) {
   return Boolean(comment?.text?.trim() || comment?.audioUrl);
 }
 
+function hasStoredContent(comment?: SessionBlockComment) {
+  return Boolean(hasContent(comment) || comment?.result?.trim());
+}
+
+function isMissingResultColumn(error: { message?: string } | null | undefined) {
+  const message = error?.message?.toLowerCase() ?? '';
+  return message.includes('result') && (message.includes('column') || message.includes('schema cache'));
+}
+
+type CommentRow = Record<string, unknown>;
+
+async function selectCommentRows(
+  supabase: NonNullable<ReturnType<typeof getSupabase>>,
+  logId: string,
+): Promise<{ data: CommentRow[] | null; error: { message?: string } | null }> {
+  const run = (columns: string) =>
+    supabase.from(TABLE).select(columns).eq('workout_log_id', logId).order('updated_at', { ascending: true });
+
+  const first = await run(COMMENT_SELECT);
+  if (!first.error || !isMissingResultColumn(first.error)) {
+    return { data: (first.data as CommentRow[] | null) ?? null, error: first.error };
+  }
+  const fallback = await run(COMMENT_SELECT_LEGACY);
+  return { data: (fallback.data as CommentRow[] | null) ?? null, error: fallback.error };
+}
+
+async function selectCommentRow(
+  supabase: NonNullable<ReturnType<typeof getSupabase>>,
+  logId: string,
+  blockKey: string,
+): Promise<{ data: CommentRow | null; error: { message?: string } | null }> {
+  const run = (columns: string) =>
+    supabase.from(TABLE).select(columns).eq('workout_log_id', logId).eq('block_key', blockKey).maybeSingle();
+
+  const first = await run(COMMENT_SELECT);
+  if (!first.error || !isMissingResultColumn(first.error)) {
+    return { data: (first.data as CommentRow | null) ?? null, error: first.error };
+  }
+  const fallback = await run(COMMENT_SELECT_LEGACY);
+  return { data: (fallback.data as CommentRow | null) ?? null, error: fallback.error };
+}
+
 export async function fetchSessionBlockComments(logId: string): Promise<SessionBlockComment[]> {
   if (!logId) return [];
 
@@ -91,13 +140,7 @@ export async function fetchSessionBlockComments(logId: string): Promise<SessionB
   const supabase = getSupabase();
   if (!supabase) return [];
 
-  const { data, error } = await supabase
-    .from(TABLE)
-    .select(
-      'id, workout_log_id, user_id, block_key, text, audio_storage_path, audio_file_name, audio_mime_type, audio_duration_seconds, updated_at',
-    )
-    .eq('workout_log_id', logId)
-    .order('updated_at', { ascending: true });
+  const { data, error } = await selectCommentRows(supabase, logId);
 
   if (isMissingTableError(error)) return [];
   if (error || !data) return [];
@@ -106,7 +149,7 @@ export async function fetchSessionBlockComments(logId: string): Promise<SessionB
     data.map(async (row) => {
       const storagePath = row.audio_storage_path as string | null;
       const audioUrl = storagePath ? await signedUrlForPath(supabase, storagePath) : undefined;
-      return mapRow(row as Record<string, unknown>, audioUrl);
+      return mapRow(row, audioUrl);
     }),
   );
 }
@@ -122,7 +165,7 @@ export async function saveSessionBlockCommentText(input: {
   if (!isSupabaseConfigured) {
     const key = demoKey(input.logId, input.blockKey);
     const existing = demoComments.get(key);
-    if (!trimmed && !existing?.audioUrl) {
+    if (!trimmed && !existing?.audioUrl && !existing?.result?.trim()) {
       demoComments.delete(key);
       return {};
     }
@@ -133,6 +176,7 @@ export async function saveSessionBlockCommentText(input: {
       userId: input.userId,
       blockKey: input.blockKey,
       text: trimmed || undefined,
+      result: existing?.result,
       audioUrl: existing?.audioUrl,
       audioFileName: existing?.audioFileName,
       audioMimeType: existing?.audioMimeType,
@@ -146,20 +190,13 @@ export async function saveSessionBlockCommentText(input: {
   const supabase = getSupabase();
   if (!supabase) return { error: 'Supabase no está disponible' };
 
-  const { data: existing, error: fetchError } = await supabase
-    .from(TABLE)
-    .select(
-      'id, workout_log_id, user_id, block_key, text, audio_storage_path, audio_file_name, audio_mime_type, audio_duration_seconds, updated_at',
-    )
-    .eq('workout_log_id', input.logId)
-    .eq('block_key', input.blockKey)
-    .maybeSingle();
+  const { data: existing, error: fetchError } = await selectCommentRow(supabase, input.logId, input.blockKey);
 
   if (fetchError && !isMissingTableError(fetchError)) {
     return { error: fetchError.message };
   }
 
-  if (!trimmed && !existing?.audio_storage_path) {
+  if (!trimmed && !existing?.audio_storage_path && !(existing?.result as string | null)?.trim()) {
     if (existing?.id) {
       await supabase.from(TABLE).delete().eq('id', existing.id);
     }
@@ -179,16 +216,12 @@ export async function saveSessionBlockCommentText(input: {
         .from(TABLE)
         .update({ text: payload.text, updated_at: payload.updated_at })
         .eq('id', existing.id)
-        .select(
-          'id, workout_log_id, user_id, block_key, text, audio_storage_path, audio_file_name, audio_mime_type, audio_duration_seconds, updated_at',
-        )
+        .select(COMMENT_SELECT)
         .single()
     : await supabase
         .from(TABLE)
         .insert(payload)
-        .select(
-          'id, workout_log_id, user_id, block_key, text, audio_storage_path, audio_file_name, audio_mime_type, audio_duration_seconds, updated_at',
-        )
+        .select(COMMENT_SELECT)
         .single();
 
   if (error || !data) {
@@ -201,6 +234,95 @@ export async function saveSessionBlockCommentText(input: {
   const storagePath = data.audio_storage_path as string | null;
   const audioUrl = storagePath ? await signedUrlForPath(supabase, storagePath) : undefined;
   return { comment: mapRow(data as Record<string, unknown>, audioUrl) };
+}
+
+export async function saveSessionBlockCommentResult(input: {
+  userId: string;
+  logId: string;
+  blockKey: string;
+  result: string;
+}): Promise<{ error?: string; comment?: SessionBlockComment }> {
+  const trimmed = input.result.trim();
+
+  if (!isSupabaseConfigured) {
+    const key = demoKey(input.logId, input.blockKey);
+    const existing = demoComments.get(key);
+    if (!trimmed && !existing?.text?.trim() && !existing?.audioUrl) {
+      demoComments.delete(key);
+      return {};
+    }
+
+    const comment: SessionBlockComment = {
+      id: existing?.id ?? `demo-block-comment-${Date.now()}`,
+      workoutLogId: input.logId,
+      userId: input.userId,
+      blockKey: input.blockKey,
+      text: existing?.text,
+      result: trimmed || undefined,
+      audioUrl: existing?.audioUrl,
+      audioFileName: existing?.audioFileName,
+      audioMimeType: existing?.audioMimeType,
+      audioDurationSeconds: existing?.audioDurationSeconds,
+      updatedAt: new Date().toISOString(),
+    };
+    demoComments.set(key, comment);
+    return { comment };
+  }
+
+  const supabase = getSupabase();
+  if (!supabase) return { error: 'Supabase no está disponible' };
+
+  const { data: existing, error: fetchError } = await selectCommentRow(supabase, input.logId, input.blockKey);
+
+  if (fetchError && !isMissingTableError(fetchError)) {
+    return { error: fetchError.message };
+  }
+
+  if (!trimmed && !(existing?.text as string | null)?.trim() && !existing?.audio_storage_path) {
+    if (existing?.id) {
+      await supabase.from(TABLE).delete().eq('id', existing.id);
+    }
+    return {};
+  }
+
+  const payload = {
+    workout_log_id: input.logId,
+    user_id: input.userId,
+    block_key: input.blockKey,
+    result: trimmed || null,
+    updated_at: new Date().toISOString(),
+  };
+
+  const write = async (columns: string) =>
+    existing?.id
+      ? supabase
+          .from(TABLE)
+          .update({ result: payload.result, updated_at: payload.updated_at })
+          .eq('id', existing.id)
+          .select(columns)
+          .single()
+      : supabase
+          .from(TABLE)
+          .insert(payload)
+          .select(columns)
+          .single();
+
+  let { data, error } = await write(COMMENT_SELECT);
+  if (error && isMissingResultColumn(error)) {
+    return { error: 'Falta la columna de resultados. Ejecuta: npm run supabase:session-block-comments' };
+  }
+
+  if (error || !data) {
+    if (isMissingTableError(error)) {
+      return { error: 'La tabla de comentarios no está disponible. Ejecuta: npm run supabase:session-block-comments' };
+    }
+    return { error: error?.message ?? 'No se pudo guardar el resultado' };
+  }
+
+  const row = data as unknown as Record<string, unknown>;
+  const storagePath = row.audio_storage_path as string | null;
+  const audioUrl = storagePath ? await signedUrlForPath(supabase, storagePath) : undefined;
+  return { comment: mapRow(row, audioUrl) };
 }
 
 export async function uploadSessionBlockCommentAudio(input: {
@@ -223,6 +345,7 @@ export async function uploadSessionBlockCommentAudio(input: {
       userId: input.userId,
       blockKey: input.blockKey,
       text: existing?.text,
+      result: existing?.result,
       audioUrl: input.draft.uri,
       audioFileName: safeName,
       audioMimeType: input.draft.mimeType,
@@ -279,16 +402,12 @@ export async function uploadSessionBlockCommentAudio(input: {
             updated_at: payload.updated_at,
           })
           .eq('id', existing.id)
-          .select(
-            'id, workout_log_id, user_id, block_key, text, audio_storage_path, audio_file_name, audio_mime_type, audio_duration_seconds, updated_at',
-          )
+          .select(COMMENT_SELECT)
           .single()
       : await supabase
           .from(TABLE)
           .insert(payload)
-          .select(
-            'id, workout_log_id, user_id, block_key, text, audio_storage_path, audio_file_name, audio_mime_type, audio_duration_seconds, updated_at',
-          )
+          .select(COMMENT_SELECT)
           .single();
 
     if (error || !data) {
@@ -323,7 +442,7 @@ export async function removeSessionBlockCommentAudio(input: {
       audioDurationSeconds: undefined,
       updatedAt: new Date().toISOString(),
     };
-    if (!hasContent(comment)) {
+    if (!hasStoredContent(comment)) {
       demoComments.delete(key);
       return {};
     }
@@ -334,14 +453,7 @@ export async function removeSessionBlockCommentAudio(input: {
   const supabase = getSupabase();
   if (!supabase) return { error: 'Supabase no está disponible' };
 
-  const { data: existing, error: fetchError } = await supabase
-    .from(TABLE)
-    .select(
-      'id, text, audio_storage_path, workout_log_id, user_id, block_key, audio_file_name, audio_mime_type, audio_duration_seconds, updated_at',
-    )
-    .eq('workout_log_id', input.logId)
-    .eq('block_key', input.blockKey)
-    .maybeSingle();
+  const { data: existing, error: fetchError } = await selectCommentRow(supabase, input.logId, input.blockKey);
 
   if (fetchError || !existing?.audio_storage_path) {
     return { error: fetchError?.message ?? 'No hay audio que eliminar' };
@@ -349,7 +461,7 @@ export async function removeSessionBlockCommentAudio(input: {
 
   await supabase.storage.from(BUCKET).remove([existing.audio_storage_path as string]);
 
-  if (!existing.text) {
+  if (!(existing.text as string | null)?.trim() && !(existing.result as string | null)?.trim()) {
     await supabase.from(TABLE).delete().eq('id', existing.id);
     return {};
   }
@@ -364,9 +476,7 @@ export async function removeSessionBlockCommentAudio(input: {
       updated_at: new Date().toISOString(),
     })
     .eq('id', existing.id)
-    .select(
-      'id, workout_log_id, user_id, block_key, text, audio_storage_path, audio_file_name, audio_mime_type, audio_duration_seconds, updated_at',
-    )
+    .select(COMMENT_SELECT)
     .single();
 
   if (error || !data) return { error: error?.message ?? 'No se pudo eliminar el audio' };
@@ -375,4 +485,69 @@ export async function removeSessionBlockCommentAudio(input: {
 
 export function sessionBlockCommentHasContent(comment?: SessionBlockComment) {
   return hasContent(comment);
+}
+
+export interface AthleteBlockLoad {
+  id: string;
+  workoutLogId: string;
+  blockKey: string;
+  load: BlockLoad;
+  updatedAt?: string;
+  workoutName?: string;
+  scheduledDate?: string;
+}
+
+export async function fetchAthleteBlockLoads(userId: string): Promise<AthleteBlockLoad[]> {
+  if (!userId || !isSupabaseConfigured) return [];
+
+  const supabase = getSupabase();
+  if (!supabase) return [];
+
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select('id, workout_log_id, block_key, result, updated_at')
+    .eq('user_id', userId)
+    .not('result', 'is', null)
+    .order('updated_at', { ascending: false })
+    .limit(40);
+
+  if (error || !data) return [];
+
+  const loads = data
+    .map((row) => {
+      const load = parseBlockLoad(row.result as string | null);
+      if (!load) return null;
+      return {
+        id: row.id as string,
+        workoutLogId: row.workout_log_id as string,
+        blockKey: row.block_key as string,
+        load,
+        updatedAt: (row.updated_at as string | null) ?? undefined,
+      };
+    })
+    .filter((entry): entry is AthleteBlockLoad => Boolean(entry));
+
+  const logIds = [...new Set(loads.map((entry) => entry.workoutLogId))];
+  if (logIds.length === 0) return [];
+
+  const { data: logs } = await supabase
+    .from('workout_logs')
+    .select('id, workout_name, scheduled_date')
+    .in('id', logIds);
+
+  const logById = new Map(
+    (logs ?? []).map((log) => [
+      log.id as string,
+      {
+        workoutName: (log.workout_name as string | null) ?? undefined,
+        scheduledDate: (log.scheduled_date as string | null) ?? undefined,
+      },
+    ]),
+  );
+
+  return loads.map((entry) => ({
+    ...entry,
+    workoutName: logById.get(entry.workoutLogId)?.workoutName,
+    scheduledDate: logById.get(entry.workoutLogId)?.scheduledDate,
+  }));
 }

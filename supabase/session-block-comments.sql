@@ -1,4 +1,4 @@
--- Comentarios del atleta por bloque de entreno (texto y/o nota de voz)
+-- Comentarios y resultado del atleta por bloque de entreno (texto, resultado y/o nota de voz)
 
 create table if not exists public.session_log_block_comments (
   id uuid primary key default gen_random_uuid(),
@@ -6,6 +6,7 @@ create table if not exists public.session_log_block_comments (
   user_id uuid not null references auth.users(id) on delete cascade,
   block_key text not null,
   text text,
+  result text,
   audio_storage_path text,
   audio_file_name text,
   audio_mime_type text,
@@ -14,6 +15,9 @@ create table if not exists public.session_log_block_comments (
   updated_at timestamptz not null default now(),
   unique (workout_log_id, block_key)
 );
+
+alter table public.session_log_block_comments
+  add column if not exists result text;
 
 create index if not exists session_log_block_comments_log_idx
   on public.session_log_block_comments (workout_log_id, block_key);

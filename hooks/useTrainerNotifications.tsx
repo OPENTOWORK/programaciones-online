@@ -37,6 +37,7 @@ import {
   type TrainerNotification,
   type TrainerNotificationDismissal,
 } from '@/lib/trainerNotifications';
+import type { AthleteSummary } from '@/lib/types';
 
 interface TrainerNotificationsContextValue {
   items: TrainerNotification[];
@@ -99,6 +100,54 @@ function previewUnreadFromMessages(
   };
 }
 
+function alertActivityAt(
+  alerts: NonNullable<AthleteSummary['alerts']>,
+  source: 'chat' | 'sessions' | 'intake',
+) {
+  const value =
+    source === 'chat' ? alerts.lastChatAt : source === 'sessions' ? alerts.lastSessionAt : alerts.lastIntakeAt;
+  if (!value) return 0;
+  const parsed = new Date(value).getTime();
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function preserveLocalAlertClears(
+  fetched: AthleteSummary[],
+  current: AthleteSummary[] | null,
+): AthleteSummary[] {
+  if (!current) return fetched;
+  const currentById = new Map(current.map((athlete) => [athlete.id, athlete]));
+  return fetched.map((athlete) => {
+    const previous = currentById.get(athlete.id);
+    if (!previous?.alerts || !athlete.alerts) return athlete;
+
+    const alerts = { ...athlete.alerts };
+    if (
+      previous.alerts.chatCount === 0 &&
+      alerts.chatCount > 0 &&
+      alertActivityAt(previous.alerts, 'chat') >= alertActivityAt(alerts, 'chat')
+    ) {
+      alerts.chatCount = 0;
+    }
+    if (
+      previous.alerts.sessionCount === 0 &&
+      alerts.sessionCount > 0 &&
+      alertActivityAt(previous.alerts, 'sessions') >= alertActivityAt(alerts, 'sessions')
+    ) {
+      alerts.sessionCount = 0;
+    }
+    if (
+      !previous.alerts.intakeChanged &&
+      alerts.intakeChanged &&
+      alertActivityAt(previous.alerts, 'intake') >= alertActivityAt(alerts, 'intake')
+    ) {
+      alerts.intakeChanged = false;
+    }
+    alerts.total = alerts.chatCount + alerts.sessionCount + (alerts.intakeChanged ? 1 : 0);
+    return { ...athlete, alerts, unansweredCount: alerts.total };
+  });
+}
+
 const TrainerNotificationsContext = createContext<TrainerNotificationsContextValue>(EMPTY_CONTEXT);
 
 function TrainerNotificationsProviderInner({ children }: { children: ReactNode }) {
@@ -121,8 +170,11 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
   dismissedRef.current = dismissed;
   const openedIdsRef = useRef(openedIds);
   openedIdsRef.current = openedIds;
+  const doneItemsRef = useRef(doneItems);
+  doneItemsRef.current = doneItems;
   const athletesRef = useRef(notificationAthletes);
   athletesRef.current = notificationAthletes;
+  const marksDirty = useRef(false);
 
   const athleteIdsKey = useMemo(
     () => notificationAthletes.map((athlete) => athlete.id).sort().join(','),
@@ -139,7 +191,7 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
       trainerId: user.id,
       includeAssignedToOthers: true,
     });
-    setAdminAthletes(data);
+    setAdminAthletes((current) => preserveLocalAlertClears(data, current));
   }, [isDemoMode, user?.id, user?.role]);
 
   const loadChatPreviews = useCallback(async () => {
@@ -164,12 +216,33 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
     setChatPreviews(data);
   }, [athleteIdsKey, athletesLoading, isDemoMode]);
 
+  const reapplyDoneAlertClears = useCallback(() => {
+    for (const item of doneItemsRef.current) {
+      if (!item.athleteId || !item.alertSource) continue;
+      const athlete = athletesRef.current.find((current) => current.id === item.athleteId);
+      if (!athlete?.alerts) continue;
+      const reviewedAt = Math.max(
+        item.doneAt ? new Date(item.doneAt).getTime() : 0,
+        item.occurredAt ? new Date(item.occurredAt).getTime() : 0,
+      );
+      if (alertActivityAt(athlete.alerts, item.alertSource) > reviewedAt) continue;
+      const alerts = withAlertSourceCleared(athlete.alerts, item.alertSource);
+      patchAthlete(item.athleteId, { alerts });
+      setAdminAthletes((current) =>
+        current
+          ? current.map((entry) => (entry.id === item.athleteId ? { ...entry, alerts } : entry))
+          : current,
+      );
+    }
+  }, [patchAthlete]);
+
   const refresh = useCallback(async () => {
     await refreshAthletes(true);
     await loadAdminAthletes();
     refreshAppointments();
     await loadChatPreviews();
-  }, [loadAdminAthletes, loadChatPreviews, refreshAppointments, refreshAthletes]);
+    reapplyDoneAlertClears();
+  }, [loadAdminAthletes, loadChatPreviews, reapplyDoneAlertClears, refreshAppointments, refreshAthletes]);
 
   useFocusRefresh(() => {
     void refresh();
@@ -191,8 +264,9 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
       setDismissed([]);
       return;
     }
+    marksDirty.current = false;
     void loadTrainerNotificationMarks(userId).then((marks) => {
-      if (cancelled) return;
+      if (cancelled || marksDirty.current) return;
       setDoneItems(marks.done);
       setOpenedIds(marks.opened);
       setDismissed(marks.dismissed);
@@ -257,6 +331,7 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
       opened: string[],
       dismissedItems: TrainerNotificationDismissal[] = dismissedRef.current,
     ) => {
+      marksDirty.current = true;
       setDoneItems(done);
       setOpenedIds(opened);
       setDismissed(dismissedItems);
@@ -309,7 +384,7 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
       );
       patchAlert(item, false);
       if (item.athleteId && item.alertSource) {
-        await markAthleteAlertRead(item.athleteId, item.alertSource);
+        await markAthleteAlertRead(item.athleteId, item.alertSource, item.occurredAt);
       }
     },
     [doneItems, openedIds, patchAlert, persistMarks],
@@ -336,7 +411,7 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
         return { ...current, [athleteId]: { ...preview, unread: 0 } };
       });
 
-      await markAthleteAlertRead(athleteId, 'chat');
+      await markAthleteAlertRead(athleteId, 'chat', athlete?.alerts?.lastChatAt);
       await refreshAthletes(true);
       await loadAdminAthletes();
       await loadChatPreviews();
@@ -364,7 +439,7 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
           .filter((item): item is TrainerNotification & { athleteId: string; alertSource: AlertSource } =>
             Boolean(item.athleteId && item.alertSource),
           )
-          .map((item) => markAthleteAlertRead(item.athleteId, item.alertSource)),
+          .map((item) => markAthleteAlertRead(item.athleteId, item.alertSource, item.occurredAt)),
       );
     },
     [doneItems, openedIds, patchAlert, persistMarks],

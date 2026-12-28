@@ -13,6 +13,8 @@ create table if not exists public.trainer_athlete_alert_reads (
 create index if not exists trainer_athlete_alert_reads_athlete_idx
   on public.trainer_athlete_alert_reads (athlete_id);
 
+grant select, insert, update on public.trainer_athlete_alert_reads to authenticated;
+
 alter table public.trainer_athlete_alert_reads enable row level security;
 
 drop policy if exists "Trainers can view own athlete alert reads"

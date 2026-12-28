@@ -238,10 +238,18 @@ export default function AthleteDetailScreen() {
     (source: AlertSource) => {
       setDismissedAlertSources((current) => (current.includes(source) ? current : [...current, source]));
       if (id) {
-        void markAthleteAlertRead(id, source);
+        void markAthleteAlertRead(
+          id,
+          source,
+          source === 'sessions'
+            ? athlete?.alerts?.lastSessionAt
+            : source === 'chat'
+              ? athlete?.alerts?.lastChatAt
+              : athlete?.alerts?.lastIntakeAt,
+        );
       }
     },
-    [id],
+    [athlete?.alerts?.lastChatAt, athlete?.alerts?.lastIntakeAt, athlete?.alerts?.lastSessionAt, id],
   );
 
   const handleDeletePlan = async (planId: string) => {

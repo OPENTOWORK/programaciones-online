@@ -221,8 +221,16 @@ export function resolveWorkoutBlockTimer(block: WorkoutContentBlock): WorkoutBlo
 }
 
 /** El bloque viaja entero hasta `/timer` para rehacer allí las series del crono guiado. */
-export function workoutBlockTimerRouteParams(plan: WorkoutBlockTimerPlan, block: WorkoutContentBlock) {
-  const params = workoutTimerRouteParams(plan.settings, plan.title);
+export function workoutBlockTimerRouteParams(
+  plan: WorkoutBlockTimerPlan,
+  block: WorkoutContentBlock,
+  completion?: { sessionKey: string; blockKey: string },
+) {
+  const params = {
+    ...workoutTimerRouteParams(plan.settings, plan.title),
+    ...(completion?.sessionKey ? { sessionKey: completion.sessionKey } : null),
+    ...(completion?.blockKey ? { blockKey: completion.blockKey } : null),
+  };
   if (!plan.sequence) return params;
 
   return {

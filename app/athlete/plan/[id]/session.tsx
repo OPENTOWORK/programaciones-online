@@ -9,9 +9,11 @@ import { SessionWorkoutView } from '@/components/workout/SessionWorkoutView';
 import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
 import { colors, typography } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
+import { useShowsAthleteExperience } from '@/hooks/useAthletePreviewMode';
 import { useAthleteSessionExerciseVideos } from '@/hooks/useAthleteSessionExerciseVideos';
 import { useAthletePlan } from '@/hooks/useAthletePlans';
 import { useSessionRunner } from '@/hooks/useSessionRunner';
+import { isDateOnOrBeforeCurrentWeek } from '@/lib/athleteScheduleVisibility';
 import { combineMainPartsForSave, extractExercisesFromSessionDraft } from '@/lib/sessionBlockSections';
 import { isPdfOnlyPlanSession, parsePersonalizedPlanContent } from '@/lib/personalizedPlanContent';
 import { formatDayLabel } from '@/lib/programSchedulePreview';
@@ -23,6 +25,7 @@ export default function AthletePlanSessionScreen() {
   const date = normalizeRouteParam(params.date);
   const router = useAppNavigation();
   const { user, isDemoMode } = useAuth();
+  const showsAthleteExperience = useShowsAthleteExperience();
   const { plan, isLoading } = useAthletePlan(id ?? '');
   const { getVideoId, hasVideo } = useAthleteSessionExerciseVideos({
     athleteId: user?.id,
@@ -90,6 +93,19 @@ export default function AthletePlanSessionScreen() {
     );
   }
 
+  if (showsAthleteExperience && date) {
+    const sessionDate = new Date(`${date}T12:00:00`);
+    if (!Number.isNaN(sessionDate.getTime()) && !isDateOnOrBeforeCurrentWeek(sessionDate)) {
+      return (
+        <ScreenWrapper>
+          <Text style={{ color: colors.text, textAlign: 'center', marginTop: 32 }}>
+            Puedes ver las sesiones de esta semana y las anteriores.
+          </Text>
+        </ScreenWrapper>
+      );
+    }
+  }
+
   const draft = parsePersonalizedPlanContent(plan.content);
 
   return (
@@ -98,6 +114,7 @@ export default function AthletePlanSessionScreen() {
         workout={workout}
         meta={[draft.dayLabel, workout.estimatedDuration].filter(Boolean).join(' · ')}
         scheduledDateLabel={scheduledDateLabel}
+        programName={plan.title}
         attachment={
           plan.pdfUrl ? (
             <SessionPdfCard fileName={plan.pdfFileName} url={plan.pdfUrl} />
@@ -108,6 +125,7 @@ export default function AthletePlanSessionScreen() {
         feelings={runner.feelings}
         onFeelingsChange={runner.setFeelings}
         onToggleItem={runner.toggleItem}
+        onSetItems={runner.setItems}
         onSave={() => {
           void runner.save(true).then((ok) => {
             if (!ok) return;

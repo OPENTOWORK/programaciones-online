@@ -161,6 +161,7 @@ export default function TrainerSessionLogDetailScreen() {
         workout={workout}
         meta={log.duration ?? workout.estimatedDuration}
         scheduledDateLabel={scheduledDateLabel}
+        programName={workout.name}
         checklist={checklist}
         completed={completed}
         feelings={log.feelings ?? ''}
@@ -173,6 +174,7 @@ export default function TrainerSessionLogDetailScreen() {
         readOnly
         readOnlySubtitle="Registro del atleta · qué hizo y qué ejercicios tenía la sesión"
         logId={log.id}
+        userId={log.userId}
         onAnnotatedVideo={handleAnnotatedVideo}
         trainerNotes={{
           athleteId: log.userId,

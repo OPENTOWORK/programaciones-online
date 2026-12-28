@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   fetchSessionBlockComments,
   removeSessionBlockCommentAudio,
+  saveSessionBlockCommentResult,
   saveSessionBlockCommentText,
   uploadSessionBlockCommentAudio,
   type SessionBlockComment,
@@ -109,6 +110,43 @@ export function useSessionBlockComments(logId?: string, userId?: string) {
     [ensureActiveLog, load, logId, upsertComment, userId],
   );
 
+  const saveResult = useCallback(
+    async (blockKey: string, result: string, ensureLog?: EnsureLogFn) => {
+      if (!userId) return { error: 'Inicia sesión para guardar el resultado' };
+
+      const ensured = await ensureActiveLog(ensureLog);
+      if (ensured.error || !ensured.logId) {
+        return { error: ensured.error ?? 'No se pudo crear el registro de la sesión' };
+      }
+
+      setSavingBlockKey(blockKey);
+      setError(null);
+
+      const saved = await saveSessionBlockCommentResult({
+        userId,
+        logId: ensured.logId,
+        blockKey,
+        result,
+      });
+
+      setSavingBlockKey(null);
+
+      if (saved.error) {
+        setError(saved.error);
+        return saved;
+      }
+
+      upsertComment(saved.comment, blockKey);
+
+      if (ensured.logId !== logId) {
+        await load(ensured.logId);
+      }
+
+      return { ...saved, logId: ensured.logId };
+    },
+    [ensureActiveLog, load, logId, upsertComment, userId],
+  );
+
   const uploadAudio = useCallback(
     async (blockKey: string, draft: FeedbackAttachmentDraft, ensureLog?: EnsureLogFn) => {
       if (!userId) return { error: 'Inicia sesión para grabar una nota de voz' };
@@ -178,6 +216,7 @@ export function useSessionBlockComments(logId?: string, userId?: string) {
     savingBlockKey,
     error,
     saveText,
+    saveResult,
     uploadAudio,
     removeAudio,
     refresh: load,

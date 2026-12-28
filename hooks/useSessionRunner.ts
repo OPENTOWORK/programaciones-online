@@ -82,6 +82,16 @@ export function useSessionRunner({ userId, workout, logLookup, isDemoMode }: Use
     setSaved(false);
   };
 
+  const setItems = (keys: string[], checked: boolean) => {
+    if (keys.length === 0) return;
+    setCompleted((prev) => {
+      const next = { ...prev };
+      for (const key of keys) next[key] = checked;
+      return next;
+    });
+    setSaved(false);
+  };
+
   const save = async (markCompleted = true) => {
     if (!userId && !isDemoMode) {
       setError('Debes iniciar sesión para guardar el entreno.');
@@ -160,6 +170,7 @@ export function useSessionRunner({ userId, workout, logLookup, isDemoMode }: Use
     feelings,
     setFeelings,
     toggleItem,
+    setItems,
     save,
     ensureLog,
     loadingLog,

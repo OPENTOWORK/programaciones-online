@@ -9,16 +9,14 @@ import path from 'node:path';
 
 import sharp from 'sharp';
 
-import { BRAND_COLORS, assetsDir, brandDir, centerBrandSvg, loadBrandSvg, renderSvg, svgDocument } from './lib/brandSvg.mjs';
+import { assetsDir, brandDir } from './lib/brandSvg.mjs';
 
 const CANVAS = 1024;
 const masterIcon = path.join(brandDir, 'app-icon-1024.png');
-const mark = loadBrandSvg('progline-mark.svg');
 
 /** Android recorta el icono adaptativo con máscaras de hasta 66/108 del lienzo (círculo seguro). */
-const ADAPTIVE_MARK_WIDTH = 0.48;
 const ADAPTIVE_SAFE_RADIUS = (66 / 108 / 2) * CANVAS;
-const OPTICAL_OFFSET_Y = 0.015;
+const MONOCHROME_LUMA_THRESHOLD = 55;
 
 const output = (name) => path.join(assetsDir, name);
 
@@ -44,6 +42,56 @@ async function writeOpaqueMaster(filePath) {
   await sharp(masterIcon).resize(CANVAS, CANVAS).flatten({ background: '#000000' }).removeAlpha().png().toFile(filePath);
 }
 
+/** Icono temático de Android 13+: silueta blanca del logo nuevo, dentro de la zona segura. */
+async function writeMonochromeFromMaster(filePath) {
+  const { data, info } = await sharp(masterIcon).resize(CANVAS, CANVAS).ensureAlpha().raw().toBuffer({
+    resolveWithObject: true,
+  });
+  const silhouette = Buffer.alloc(info.width * info.height * 4);
+  let minX = info.width;
+  let minY = info.height;
+  let maxX = 0;
+  let maxY = 0;
+
+  for (let y = 0; y < info.height; y += 1) {
+    for (let x = 0; x < info.width; x += 1) {
+      const i = (y * info.width + x) * 4;
+      const luma = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      const alpha =
+        luma < MONOCHROME_LUMA_THRESHOLD
+          ? 0
+          : Math.min(255, Math.round(((luma - MONOCHROME_LUMA_THRESHOLD) / (255 - MONOCHROME_LUMA_THRESHOLD)) * 255));
+      silhouette[i] = 255;
+      silhouette[i + 1] = 255;
+      silhouette[i + 2] = 255;
+      silhouette[i + 3] = alpha;
+      if (alpha > 40) {
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+      }
+    }
+  }
+
+  if (maxX < minX || maxY < minY) {
+    throw new Error('No se pudo extraer la silueta del icono nuevo');
+  }
+
+  const cropped = await sharp(silhouette, { raw: { width: info.width, height: info.height, channels: 4 } })
+    .extract({ left: minX, top: minY, width: maxX - minX + 1, height: maxY - minY + 1 })
+    .png()
+    .toBuffer();
+  const box = 400;
+  const fitted = await sharp(cropped).resize(box, box, { fit: 'inside' }).png().toBuffer();
+  await sharp({
+    create: { width: CANVAS, height: CANVAS, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+  })
+    .composite([{ input: fitted, gravity: 'centre' }])
+    .png()
+    .toFile(filePath);
+}
+
 async function main() {
   if (!fs.existsSync(masterIcon)) {
     throw new Error('Falta assets/brand/app-icon-1024.png');
@@ -64,19 +112,9 @@ async function main() {
     .png()
     .toFile(output('android-icon-background.png'));
 
-  const monochrome = svgDocument(
-    CANVAS,
-    CANVAS,
-    centerBrandSvg(mark, {
-      canvas: CANVAS,
-      widthRatio: ADAPTIVE_MARK_WIDTH,
-      offsetY: OPTICAL_OFFSET_Y,
-      ink: BRAND_COLORS.white,
-      monochrome: true,
-    }),
-  );
-  await renderSvg(monochrome).png().toFile(output('android-icon-monochrome.png'));
+  await writeMonochromeFromMaster(output('android-icon-monochrome.png'));
   await assertInsideAdaptiveSafeZone(output('android-icon-foreground.png'));
+  await assertInsideAdaptiveSafeZone(output('android-icon-monochrome.png'));
 
   await sharp(masterIcon).resize(512, 512).png().toFile(output('app-logo.png'));
   await sharp(masterIcon).resize(48, 48, { kernel: 'lanczos3' }).png().toFile(output('favicon.png'));

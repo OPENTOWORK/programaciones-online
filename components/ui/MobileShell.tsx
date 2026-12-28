@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import {
@@ -8,6 +9,7 @@ import {
 } from '@/constants/athleteColors';
 import { colors, scopedThemeContainerStyle, withAlpha } from '@/constants/theme';
 import { AthleteColorsProvider } from '@/hooks/useAthleteColors';
+import { MobileShellOverlayContext } from '@/hooks/useMobileShellOverlay';
 
 const shellThemeStyles = Object.fromEntries(
   ATHLETE_COLOR_OPTIONS.map((option) => [
@@ -31,15 +33,44 @@ export function MobileShell({ children, bare = false, palette = ATHLETE_COLORS_D
     return <>{children}</>;
   }
 
+  return (
+    <MobileShellWeb bare={bare} palette={palette}>
+      {children}
+    </MobileShellWeb>
+  );
+}
+
+function MobileShellWeb({
+  children,
+  bare,
+  palette,
+}: {
+  children: ReactNode;
+  bare: boolean;
+  palette: AthleteColorsId;
+}) {
+  const hostRef = useRef<View>(null);
+  const [hostNode, setHostNode] = useState<HTMLElement | null>(null);
   const themeStyle = shellThemeStyles[palette];
+
+  useLayoutEffect(() => {
+    setHostNode((hostRef.current as unknown as HTMLElement | null) ?? null);
+  }, []);
+
+  const host = (
+    <MobileShellOverlayContext.Provider value={hostNode}>
+      {children}
+      <View ref={hostRef} pointerEvents="box-none" style={styles.overlayHost} />
+    </MobileShellOverlayContext.Provider>
+  );
 
   return (
     <AthleteColorsProvider value={getAthleteColors(palette)}>
       {bare ? (
-        <View style={[styles.bare, themeStyle]}>{children}</View>
+        <View style={[styles.bare, themeStyle]}>{host}</View>
       ) : (
         <View style={[styles.outer, themeStyle]}>
-          <View style={styles.frame}>{children}</View>
+          <View style={styles.frame}>{host}</View>
         </View>
       )}
     </AthleteColorsProvider>
@@ -58,6 +89,7 @@ const styles = StyleSheet.create({
     minHeight: 0,
     backgroundColor: colors.background,
     overflow: 'hidden',
+    position: 'relative',
   },
   outer: {
     flex: 1,
@@ -83,5 +115,9 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web'
       ? { boxShadow: `0 0 40px ${withAlpha(colors.accent, '14')}` as unknown as undefined }
       : {}),
+  },
+  overlayHost: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 40,
   },
 });

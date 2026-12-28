@@ -285,14 +285,25 @@ export function upsertDoneNotification(
   return next.slice(0, MAX_DONE_ITEMS);
 }
 
+function notificationTime(value?: string) {
+  if (!value) return 0;
+  const parsed = new Date(value).getTime();
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 export function dropReopenedDoneNotifications(
   feed: TrainerNotification[],
   doneItems: TrainerNotification[],
 ): TrainerNotification[] {
-  const reopenedIds = new Set(
-    feed.filter((item) => !item.done && item.kind !== 'appointment').map((item) => item.id),
-  );
-  return doneItems.filter((item) => !reopenedIds.has(item.id));
+  const feedById = new Map(feed.map((item) => [item.id, item]));
+  return doneItems.filter((done) => {
+    if (done.kind === 'appointment') return true;
+    const current = feedById.get(done.id);
+    if (!current || current.done) return true;
+    const occurredAt = notificationTime(current.occurredAt);
+    const reviewedAt = Math.max(notificationTime(done.doneAt), notificationTime(done.occurredAt));
+    return !(occurredAt > reviewedAt);
+  });
 }
 
 function isTrainerNotification(value: unknown): value is TrainerNotification {

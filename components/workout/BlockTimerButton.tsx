@@ -15,9 +15,15 @@ import type { WorkoutContentBlock } from '@/lib/workoutContentParser';
 export function BlockTimerButton({
   plan,
   block,
+  sessionKey,
+  blockKey,
+  completed = false,
 }: {
   plan: WorkoutBlockTimerPlan;
   block: WorkoutContentBlock;
+  sessionKey?: string;
+  blockKey?: string;
+  completed?: boolean;
 }) {
   const navigation = useAppNavigation();
 
@@ -27,25 +33,39 @@ export function BlockTimerButton({
         primeTimerCues();
         navigation.push({
           pathname: '/timer',
-          params: workoutBlockTimerRouteParams(plan, block),
+          params: workoutBlockTimerRouteParams(
+            plan,
+            block,
+            sessionKey && blockKey ? { sessionKey, blockKey } : undefined,
+          ),
         });
       }}
       accessibilityRole="button"
-      accessibilityLabel={`Lanzar cronómetro · ${plan.buttonLabel}`}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      accessibilityLabel={
+        completed ? `Bloque completado · ${plan.buttonLabel}` : `Lanzar cronómetro · ${plan.buttonLabel}`
+      }
+      style={({ pressed }) => [styles.button, completed && styles.buttonDone, pressed && styles.pressed]}
     >
-      <View style={styles.icon}>
-        <AppIcon name="timer" size={20} color={colors.black} />
+      <View style={[styles.icon, completed && styles.iconDone]}>
+        <AppIcon name={completed ? 'check' : 'timer'} size={20} color={colors.black} />
       </View>
       <View style={styles.copy}>
         <Text style={styles.label} numberOfLines={1}>
           {plan.buttonLabel}
         </Text>
-        <Text style={styles.hint}>
-          {plan.sequence ? 'Trabajo y descanso, serie a serie' : 'Lanzar cronómetro'}
+        <Text style={[styles.hint, completed && styles.hintDone]}>
+          {completed
+            ? 'Bloque completado'
+            : plan.sequence
+              ? 'Trabajo y descanso, serie a serie'
+              : 'Lanzar cronómetro'}
         </Text>
       </View>
-      <AppIcon name="chevronRight" size={18} color={brandColor('actionInk', brandColors.orangeHighlight)} />
+      <AppIcon
+        name="chevronRight"
+        size={18}
+        color={completed ? '#2F9E62' : brandColor('actionInk', brandColors.orangeHighlight)}
+      />
     </Pressable>
   );
 }
@@ -63,6 +83,10 @@ const styles = StyleSheet.create({
     borderColor: brandColor('action', brandColors.orangeAction),
     backgroundColor: withAlpha(brandColor('action', brandColors.orangeAction), '18'),
   },
+  buttonDone: {
+    borderColor: 'rgba(47, 158, 98, 0.42)',
+    backgroundColor: 'rgba(47, 158, 98, 0.12)',
+  },
   pressed: {
     opacity: 0.86,
   },
@@ -73,6 +97,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: brandColor('action', brandColors.orangeAction),
+  },
+  iconDone: {
+    backgroundColor: '#7DCEA0',
   },
   copy: {
     flex: 1,
@@ -92,5 +119,8 @@ const styles = StyleSheet.create({
     color: brandColor('actionInk', brandColors.orangeHighlight),
     fontSize: 12,
     lineHeight: 16,
+  },
+  hintDone: {
+    color: '#2F9E62',
   },
 });

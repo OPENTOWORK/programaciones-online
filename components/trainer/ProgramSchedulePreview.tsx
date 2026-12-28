@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ScheduleCalendarGrid } from '@/components/trainer/ScheduleCalendarGrid';
@@ -7,6 +7,12 @@ import { Card } from '@/components/ui/Card';
 import { borderRadius, colors, spacing, typography, withAlpha } from '@/constants/theme';
 import { useTrainerMobileLayout } from '@/hooks/useTrainerMobileLayout';
 import { useTrainerMobilePreviewMode } from '@/hooks/useTrainerMobilePreview';
+import {
+  clampAthleteFocusDate,
+  filterAthleteCalendarItems,
+  isDateVisibleForAthlete,
+  type AthleteScheduleVisibility,
+} from '@/lib/athleteScheduleVisibility';
 import { buildScheduleCalendarItems } from '@/lib/scheduleCalendarItems';
 import { isHypeWeeklyChallengeProgram } from '@/lib/hypeCatalog';
 import type { SchedulePreviewItem, ScheduleViewMode } from '@/lib/programSchedulePreview';
@@ -38,6 +44,8 @@ interface ProgramSchedulePreviewProps {
   embedded?: boolean;
   /** Sin marco propio: el calendario vive dentro de otra tarjeta. */
   flush?: boolean;
+  /** Recorte de fechas para el atleta. El entrenador no lo usa. */
+  athleteVisibility?: AthleteScheduleVisibility;
 }
 
 export function ProgramSchedulePreview({
@@ -58,6 +66,7 @@ export function ProgramSchedulePreview({
   hideHeader = false,
   embedded = false,
   flush = false,
+  athleteVisibility,
 }: ProgramSchedulePreviewProps) {
   const mobileLayout = useTrainerMobileLayout();
   const preview = useTrainerMobilePreviewMode();
@@ -68,42 +77,60 @@ export function ProgramSchedulePreview({
   );
   const [focusDate, setFocusDate] = useState(() => new Date());
 
+  useEffect(() => {
+    if (!athleteVisibility) return;
+    setFocusDate((current) => clampAthleteFocusDate(current, athleteVisibility));
+  }, [athleteVisibility]);
+
+  const handleFocusDateChange = (next: Date) => {
+    setFocusDate(athleteVisibility ? clampAthleteFocusDate(next, athleteVisibility) : next);
+  };
+
   const handleWeeklyChallengeWeekSelect = (monday: Date) => {
+    if (
+      athleteVisibility &&
+      !isDateVisibleForAthlete(
+        monday,
+        athleteVisibility === 'mixed' ? 'pastAndPresent' : athleteVisibility,
+      )
+    ) {
+      return;
+    }
     setFocusDate(monday);
     setViewMode('week');
   };
 
-  const items = useMemo(
-    () =>
-      buildScheduleCalendarItems(
-        {
-          program,
-          workouts,
-          draft,
-          editingWorkoutId,
-          isNewSession,
-          additionalDrafts,
-          currentSessionSaved,
-          overrideItems,
-          athleteSchedule,
-        },
-        focusDate,
-        viewMode,
-      ),
-    [
-      program,
-      workouts,
-      draft,
-      editingWorkoutId,
-      isNewSession,
-      additionalDrafts,
-      currentSessionSaved,
-      overrideItems,
-      athleteSchedule,
+  const items = useMemo(() => {
+    const built = buildScheduleCalendarItems(
+      {
+        program,
+        workouts,
+        draft,
+        editingWorkoutId,
+        isNewSession,
+        additionalDrafts,
+        currentSessionSaved,
+        overrideItems,
+        athleteSchedule,
+      },
       focusDate,
       viewMode,
-    ],
-  );
+    );
+    return athleteVisibility ? filterAthleteCalendarItems(built, athleteVisibility) : built;
+  }, [
+    program,
+    workouts,
+    draft,
+    editingWorkoutId,
+    isNewSession,
+    additionalDrafts,
+    currentSessionSaved,
+    overrideItems,
+    athleteSchedule,
+    focusDate,
+    viewMode,
+    athleteVisibility,
+  ]);
 
   return (
     <Card style={[styles.panel, isAthlete && styles.panelAthlete, embedded && styles.panelEmbedded, flush && styles.panelFlush]}>
@@ -139,13 +166,14 @@ export function ProgramSchedulePreview({
             setViewMode(mode);
           }}
           focusDate={focusDate}
-          onFocusDateChange={setFocusDate}
+          onFocusDateChange={handleFocusDateChange}
           onDayPress={onDayPress}
           onSessionPress={onSessionPress}
           size="athlete"
           fill
           layout={isWeeklyChallenge ? 'weeklyChallenge' : 'default'}
           onWeeklyChallengeWeekSelect={isWeeklyChallenge ? handleWeeklyChallengeWeekSelect : undefined}
+          athleteVisibility={athleteVisibility}
         />
       ) : embedded ? (
         <ScheduleCalendarGrid

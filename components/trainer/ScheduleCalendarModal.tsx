@@ -47,8 +47,8 @@ import { buildScheduleCalendarItems, type ScheduleCalendarSource } from '@/lib/s
 import type { PersonalizedPlanGroup } from '@/lib/personalizedPlanGroups';
 import { isHypeWeeklyChallengeProgram } from '@/lib/hypeCatalog';
 import { openTrainerPreviewSession } from '@/lib/sessionNavigation';
+import { ProtectedPdfViewer } from '@/components/workout/ProtectedPdfViewer';
 import { signedUrlForCatalogWorkoutPdf } from '@/lib/catalogWorkoutPdfService';
-import { openPlanPdf } from '@/lib/openPlanPdf';
 import { pickPlanPdf, type PickedPlanPdf } from '@/lib/planPdfPicker';
 import {
   canSaveSessionAsTemplate,
@@ -1711,6 +1711,7 @@ const styles = StyleSheet.create({
 
 function CatalogPdfDetail({ draft }: { draft: SessionDraft }) {
   const [opening, setOpening] = useState(false);
+  const [viewerUrl, setViewerUrl] = useState<string | null>(null);
   const storagePath = draft.schedule.pdfStoragePath;
   const fileName = draft.schedule.pdfFileName ?? `${draft.name}.pdf`;
 
@@ -1737,7 +1738,7 @@ function CatalogPdfDetail({ draft }: { draft: SessionDraft }) {
                 Alert.alert('Error', 'No se pudo abrir el PDF.');
                 return;
               }
-              await openPlanPdf(url);
+              setViewerUrl(url);
             } finally {
               setOpening(false);
             }
@@ -1745,6 +1746,7 @@ function CatalogPdfDetail({ draft }: { draft: SessionDraft }) {
         }}
         style={styles.pdfDetailBtn}
       />
+      {viewerUrl ? <ProtectedPdfViewer url={viewerUrl} onClose={() => setViewerUrl(null)} /> : null}
     </View>
   );
 }

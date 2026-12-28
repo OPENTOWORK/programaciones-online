@@ -282,6 +282,9 @@ export function AthleteCurrentSchedule({
               ? selectedPickerOption.plans
               : []
           }
+          athleteVisibility={
+            selectedPickerOption?.kind === 'plan' ? 'pastAndPresent' : 'currentWeek'
+          }
         />
       }
       program={

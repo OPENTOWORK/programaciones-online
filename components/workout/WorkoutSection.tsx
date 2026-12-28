@@ -37,10 +37,13 @@ interface WorkoutSectionProps {
   sectionKey?: string;
   completedItems?: Record<string, boolean>;
   onToggleItem?: (key: string) => void;
+  onToggleSection?: (keys: string[], checked: boolean) => void;
+  sectionItemKeys?: string[];
   onExercisePress?: (
     exerciseName: string,
     aimharderEjerId?: number,
     youtubeVideoId?: string,
+    itemKey?: string,
   ) => void;
   hasExerciseVideo?: (
     exerciseName: string,
@@ -48,14 +51,22 @@ interface WorkoutSectionProps {
     youtubeVideoId?: string,
   ) => boolean;
   activeExerciseName?: string;
+  activeVideoKey?: string;
   onSendExerciseVideo?: (exerciseKey: string, exerciseName: string) => void;
   uploadingExerciseKey?: string | null;
   sentExerciseKeys?: Set<string> | string[];
-  renderAfterBlock?: (blockKey: string, blockIndex: number) => ReactNode;
+  renderAfterBlock?: (blockKey: string, blockIndex: number, blockLabel?: string) => ReactNode;
+  renderBlockResults?: (blockKey: string) => ReactNode;
+  renderExerciseVideo?: (itemKey: string, exerciseName: string) => ReactNode;
   /** Cronos dentro de cada bloque: solo en la sesión que el atleta está haciendo. */
   showBlockTimers?: boolean;
+  /** Identifica la sesión para recordar qué bloques ya cerró el crono. */
+  timerSessionKey?: string;
+  completedTimerBlocks?: ReadonlySet<string>;
   /** Contenido propio bajo cada ejercicio, p. ej. los apuntes privados del entrenador. */
   renderExerciseExtra?: (exerciseName: string) => ReactNode;
+  renderExerciseLoad?: (itemKey: string, exerciseName: string) => ReactNode;
+  showChecklist?: boolean;
 }
 
 function TimingPartPill({ part }: { part: TimingDisplayPart }) {
@@ -70,6 +81,17 @@ function TimingPartPill({ part }: { part: TimingDisplayPart }) {
   );
 }
 
+function RoundsBadge({ part }: { part: TimingDisplayPart }) {
+  const label = part.unit ? `${part.value} ${part.unit}` : part.value;
+
+  return (
+    <View style={styles.roundsBadge} accessibilityRole="text" accessibilityLabel={label}>
+      <Text style={styles.roundsValue}>{part.value}</Text>
+      {part.unit ? <Text style={styles.roundsUnit}>{part.unit}</Text> : null}
+    </View>
+  );
+}
+
 interface BlockItemsProps {
   items: string[];
   blockIndex: number;
@@ -80,6 +102,7 @@ interface BlockItemsProps {
     exerciseName: string,
     aimharderEjerId?: number,
     youtubeVideoId?: string,
+    itemKey?: string,
   ) => void;
   hasExerciseVideo?: (
     exerciseName: string,
@@ -87,10 +110,14 @@ interface BlockItemsProps {
     youtubeVideoId?: string,
   ) => boolean;
   activeExerciseName?: string;
+  activeVideoKey?: string;
   onSendExerciseVideo?: (exerciseKey: string, exerciseName: string) => void;
   uploadingExerciseKey?: string | null;
   sentExerciseKeys?: Set<string> | string[];
   renderExerciseExtra?: (exerciseName: string) => ReactNode;
+  renderExerciseLoad?: (itemKey: string, exerciseName: string) => ReactNode;
+  renderExerciseVideo?: (itemKey: string, exerciseName: string) => ReactNode;
+  showChecklist?: boolean;
 }
 
 function hasSentVideo(sentExerciseKeys: Set<string> | string[] | undefined, key: string) {
@@ -108,10 +135,14 @@ function BlockItems({
   onExercisePress,
   hasExerciseVideo,
   activeExerciseName,
+  activeVideoKey,
   onSendExerciseVideo,
   uploadingExerciseKey,
   sentExerciseKeys,
   renderExerciseExtra,
+  renderExerciseLoad,
+  renderExerciseVideo,
+  showChecklist = true,
 }: BlockItemsProps) {
   if (items.length === 0) return null;
 
@@ -124,16 +155,17 @@ function BlockItems({
           hasExerciseVideo?.(exerciseName, undefined, display.youtubeVideoId) ?? false;
         const itemKey = sectionKey ? `${sectionKey}:b${blockIndex}:i${index}` : '';
         const isChecked = itemKey ? !!completedItems?.[itemKey] : false;
-        const showCheckbox = Boolean(itemKey && (onToggleItem || completedItems));
-        const isActive =
-          Boolean(activeExerciseName) &&
-          activeExerciseName?.toLowerCase() === exerciseName.toLowerCase();
+        const showCheckbox = showChecklist && Boolean(itemKey && (onToggleItem || completedItems));
+        const isActive = activeVideoKey
+          ? activeVideoKey === itemKey
+          : Boolean(activeExerciseName) &&
+            activeExerciseName?.toLowerCase() === exerciseName.toLowerCase();
         const canSendVideo = Boolean(onSendExerciseVideo && itemKey && exerciseName.trim());
         const isUploadingThis = Boolean(uploadingExerciseKey && uploadingExerciseKey === itemKey);
         const alreadySent = hasSentVideo(sentExerciseKeys, itemKey);
 
         const openVideo = () => {
-          if (showVideo) onExercisePress?.(exerciseName, undefined, display.youtubeVideoId);
+          if (showVideo) onExercisePress?.(exerciseName, undefined, display.youtubeVideoId, itemKey);
         };
 
         const sendLabel = isUploadingThis
@@ -151,84 +183,87 @@ function BlockItems({
         const metricLine = metricParts.join(' · ');
 
         return (
-          <View
-            key={`${item}-${index}`}
-            style={[
-              styles.itemRow,
-              isActive && styles.itemRowActive,
-              isChecked && styles.itemRowChecked,
-            ]}
-          >
-            {showCheckbox ? (
-              onToggleItem ? (
+          <View key={`${item}-${index}`}>
+            <View
+              style={[
+                styles.itemRow,
+                isActive && styles.itemRowActive,
+                isChecked && styles.itemRowChecked,
+              ]}
+            >
+              {showCheckbox ? (
+                onToggleItem ? (
+                  <Pressable
+                    onPress={() => onToggleItem(itemKey)}
+                    style={styles.itemCheckbox}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: isChecked }}
+                  >
+                    <View style={[styles.checkbox, isChecked && styles.checkboxChecked]}>
+                      {isChecked ? <Text style={styles.checkmark}>✓</Text> : null}
+                    </View>
+                  </Pressable>
+                ) : (
+                  <View style={styles.itemCheckbox}>
+                    <View style={[styles.checkbox, isChecked && styles.checkboxChecked]}>
+                      {isChecked ? <Text style={styles.checkmark}>✓</Text> : null}
+                    </View>
+                  </View>
+                )
+              ) : showChecklist ? (
+                <View style={styles.itemBullet} />
+              ) : null}
+
+              <View style={styles.itemMainLine}>
                 <Pressable
-                  onPress={() => onToggleItem(itemKey)}
-                  style={styles.itemCheckbox}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: isChecked }}
+                  onPress={() => {
+                    if (showChecklist && onToggleItem && itemKey) onToggleItem(itemKey);
+                  }}
+                  disabled={!showChecklist || !onToggleItem || !itemKey}
+                  style={styles.itemNamePressable}
                 >
-                  <View style={[styles.checkbox, isChecked && styles.checkboxChecked]}>
-                    {isChecked ? <Text style={styles.checkmark}>✓</Text> : null}
-                  </View>
+                  <Text style={[styles.itemName, isChecked && styles.itemNameChecked]} numberOfLines={2}>
+                    {display.name}
+                  </Text>
                 </Pressable>
-              ) : (
-                <View style={styles.itemCheckbox}>
-                  <View style={[styles.checkbox, isChecked && styles.checkboxChecked]}>
-                    {isChecked ? <Text style={styles.checkmark}>✓</Text> : null}
+
+                {metricLine ? (
+                  <Text style={styles.itemMetricInline} numberOfLines={2}>
+                    {metricLine}
+                  </Text>
+                ) : null}
+
+                {renderExerciseExtra?.(exerciseName)}
+
+                {showVideo || canSendVideo ? (
+                  <View style={styles.itemIconRow}>
+                    {showVideo ? (
+                      <Pressable
+                        onPress={openVideo}
+                        style={[styles.itemIconBtn, isActive && styles.itemIconBtnActive]}
+                        accessibilityRole="button"
+                        accessibilityLabel={isActive ? 'Ocultar vídeo' : 'Ver vídeo'}
+                      >
+                        <AppIcon name="play" size={16} color={colors.textSecondary} outlined />
+                      </Pressable>
+                    ) : null}
+                    {canSendVideo ? (
+                      <Pressable
+                        onPress={() => onSendExerciseVideo?.(itemKey, exerciseName)}
+                        disabled={isUploadingThis}
+                        style={[styles.itemIconBtn, isUploadingThis && styles.itemIconBtnMuted]}
+                        accessibilityRole="button"
+                        accessibilityLabel={sendLabel}
+                      >
+                        <AppIcon name="camera" size={16} color={colors.textSecondary} outlined />
+                      </Pressable>
+                    ) : null}
                   </View>
-                </View>
-              )
-            ) : (
-              <View style={styles.itemBullet} />
-            )}
-
-            <View style={styles.itemMainLine}>
-              <Pressable
-                onPress={() => {
-                  if (onToggleItem && itemKey) onToggleItem(itemKey);
-                }}
-                disabled={!onToggleItem || !itemKey}
-                style={styles.itemNamePressable}
-              >
-                <Text style={[styles.itemName, isChecked && styles.itemNameChecked]} numberOfLines={2}>
-                  {display.name}
-                </Text>
-              </Pressable>
-
-              {metricLine ? (
-                <Text style={styles.itemMetricInline} numberOfLines={1}>
-                  {metricLine}
-                </Text>
-              ) : null}
-
-              {renderExerciseExtra?.(exerciseName)}
-
-              {showVideo || canSendVideo ? (
-                <View style={styles.itemIconRow}>
-                  {showVideo ? (
-                    <Pressable
-                      onPress={openVideo}
-                      style={[styles.itemIconBtn, isActive && styles.itemIconBtnActive]}
-                      accessibilityRole="button"
-                      accessibilityLabel={isActive ? 'Ocultar vídeo' : 'Ver vídeo'}
-                    >
-                      <AppIcon name="play" size={16} color={colors.textSecondary} outlined />
-                    </Pressable>
-                  ) : null}
-                  {canSendVideo ? (
-                    <Pressable
-                      onPress={() => onSendExerciseVideo?.(itemKey, exerciseName)}
-                      disabled={isUploadingThis}
-                      style={[styles.itemIconBtn, isUploadingThis && styles.itemIconBtnMuted]}
-                      accessibilityRole="button"
-                      accessibilityLabel={sendLabel}
-                    >
-                      <AppIcon name="camera" size={16} color={colors.textSecondary} outlined />
-                    </Pressable>
-                  ) : null}
-                </View>
-              ) : null}
+                ) : null}
+              </View>
             </View>
+            {itemKey && renderExerciseLoad ? renderExerciseLoad(itemKey, exerciseName) : null}
+            {renderExerciseVideo?.(itemKey || exerciseName, exerciseName)}
           </View>
         );
       })}
@@ -240,52 +275,78 @@ interface BlockCardProps extends Omit<BlockItemsProps, 'items'> {
   block: WorkoutContentBlock;
   /** Añade el crono del formato del bloque (AMRAP, For time, EMOM, Tabata o crono). */
   showTimer?: boolean;
+  blockKey?: string;
+  timerSessionKey?: string;
+  timerCompleted?: boolean;
+  renderBlockResults?: (blockKey: string) => ReactNode;
 }
 
 /** Vídeos que el entrenador ha colgado de un bloque de texto, que no tiene lista de ejercicios. */
 function FreeTextVideoChips({
   videos,
+  videoKeyPrefix,
   activeExerciseName,
+  activeVideoKey,
   onExercisePress,
+  renderExerciseVideo,
 }: {
   videos: FreeTextBlockVideo[];
+  videoKeyPrefix?: string;
   activeExerciseName?: string;
+  activeVideoKey?: string;
   onExercisePress?: (
     exerciseName: string,
     aimharderEjerId?: number,
     youtubeVideoId?: string,
+    itemKey?: string,
   ) => void;
+  renderExerciseVideo?: (itemKey: string, exerciseName: string) => ReactNode;
 }) {
   if (videos.length === 0) return null;
 
-  return (
-    <View style={styles.textVideos}>
-      {videos.map((video, index) => {
-        const label = video.label.trim() || 'Ver vídeo';
-        const isActive =
-          Boolean(activeExerciseName) &&
-          activeExerciseName?.toLowerCase() === label.toLowerCase();
+  const activeVideo = videos
+    .map((video, index) => {
+      const label = video.label.trim() || 'Ver vídeo';
+      const videoKey = videoKeyPrefix ? `${videoKeyPrefix}:v${index}` : `${video.youtubeVideoId}-${index}`;
+      const isActive = activeVideoKey
+        ? activeVideoKey === videoKey
+        : Boolean(activeExerciseName) && activeExerciseName?.toLowerCase() === label.toLowerCase();
+      return isActive ? { videoKey, label } : null;
+    })
+    .find(Boolean);
 
-        return (
-          <Pressable
-            key={`${video.youtubeVideoId}-${index}`}
-            onPress={() => onExercisePress?.(label, undefined, video.youtubeVideoId)}
-            disabled={!onExercisePress}
-            style={({ pressed }) => [
-              styles.textVideoChip,
-              isActive && styles.textVideoChipActive,
-              pressed && styles.itemRowPressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={`Ver vídeo de ${label}`}
-          >
-            <AppIcon name="play" size={14} color={colors.textSecondary} outlined />
-            <Text style={styles.textVideoChipText} numberOfLines={1}>
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
+  return (
+    <View>
+      <View style={styles.textVideos}>
+        {videos.map((video, index) => {
+          const label = video.label.trim() || 'Ver vídeo';
+          const videoKey = videoKeyPrefix ? `${videoKeyPrefix}:v${index}` : `${video.youtubeVideoId}-${index}`;
+          const isActive = activeVideoKey
+            ? activeVideoKey === videoKey
+            : Boolean(activeExerciseName) && activeExerciseName?.toLowerCase() === label.toLowerCase();
+
+          return (
+            <Pressable
+              key={`${video.youtubeVideoId}-${index}`}
+              onPress={() => onExercisePress?.(label, undefined, video.youtubeVideoId, videoKey)}
+              disabled={!onExercisePress}
+              style={({ pressed }) => [
+                styles.textVideoChip,
+                isActive && styles.textVideoChipActive,
+                pressed && styles.itemRowPressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Ver vídeo de ${label}`}
+            >
+              <AppIcon name="play" size={14} color={colors.textSecondary} outlined />
+              <Text style={styles.textVideoChipText} numberOfLines={1}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {activeVideo ? renderExerciseVideo?.(activeVideo.videoKey, activeVideo.label) : null}
     </View>
   );
 }
@@ -299,12 +360,18 @@ function WorkoutTextCard({
   onToggleItem,
   onExercisePress,
   activeExerciseName,
+  activeVideoKey,
+  renderExerciseLoad,
+  renderExerciseVideo,
+  showChecklist = true,
+  blockKey,
+  renderBlockResults,
 }: BlockCardProps) {
   const { body: text, videos } = parseFreeTextBlockContent(block.text ?? '');
   const title = block.label.trim();
   const itemKey = sectionKey ? `${sectionKey}:b${blockIndex}:text` : '';
   const isChecked = itemKey ? !!completedItems?.[itemKey] : false;
-  const showCheckbox = Boolean(itemKey && (onToggleItem || completedItems));
+  const showCheckbox = showChecklist && Boolean(itemKey && (onToggleItem || completedItems));
 
   const body = text ? <Text style={styles.noteText}>{formatWorkoutNoteText(text)}</Text> : null;
 
@@ -331,9 +398,14 @@ function WorkoutTextCard({
       )}
       <FreeTextVideoChips
         videos={videos}
+        videoKeyPrefix={itemKey || undefined}
         activeExerciseName={activeExerciseName}
+        activeVideoKey={activeVideoKey}
         onExercisePress={onExercisePress}
+        renderExerciseVideo={renderExerciseVideo}
       />
+      {itemKey && renderExerciseLoad ? renderExerciseLoad(itemKey, title || 'Ejercicio') : null}
+      {blockKey && renderBlockResults ? renderBlockResults(blockKey) : null}
     </View>
   );
 }
@@ -352,20 +424,63 @@ function WorkoutNoteCard({ block, ...itemProps }: BlockCardProps) {
   const isFreeText = isFreeTextBlockLabel(block.label);
   const title = isFreeText ? timingParts[0] ?? '' : block.label.trim();
   const details = isFreeText ? timingParts.slice(1) : timingParts;
-  const hasBody = details.length > 0 || block.items.length > 0;
+  const roundDetails = details
+    .map((detail) => parseTimingForDisplay(detail, block.label).find((part) => part.icon === 'rounds'))
+    .filter((part): part is TimingDisplayPart => Boolean(part));
+  const otherDetails = details.filter(
+    (detail) => !parseTimingForDisplay(detail, block.label).some((part) => part.icon === 'rounds'),
+  );
+  const hasBody = otherDetails.length > 0 || block.items.length > 0;
 
   return (
     <View style={styles.noteCard}>
-      {title ? (
-        <Text style={[styles.noteTitle, hasBody ? styles.noteTitleWithBody : undefined]}>{title}</Text>
+      {title || roundDetails.length > 0 ? (
+        <View style={styles.blockTitleRow}>
+          {title ? (
+            <Text style={[styles.noteTitle, hasBody ? styles.noteTitleWithBody : undefined]}>{title}</Text>
+          ) : null}
+          {roundDetails.map((part, index) => (
+            <RoundsBadge key={`rounds-${part.value}-${index}`} part={part} />
+          ))}
+        </View>
       ) : null}
-      {details.map((detail, index) => (
+      {otherDetails.map((detail, index) => (
         <Text key={`${detail}-${index}`} style={styles.noteDetail}>
           {formatWorkoutNoteText(detail)}
         </Text>
       ))}
       <BlockItems items={block.items} {...itemProps} />
+      {itemProps.blockKey && itemProps.renderBlockResults
+        ? itemProps.renderBlockResults(itemProps.blockKey)
+        : null}
     </View>
+  );
+}
+
+function SectionMarkAll({
+  keys,
+  completedItems,
+  onToggleSection,
+}: {
+  keys: string[];
+  completedItems?: Record<string, boolean>;
+  onToggleSection?: (keys: string[], checked: boolean) => void;
+}) {
+  const allChecked = keys.length > 0 && keys.every((key) => completedItems?.[key]);
+
+  return (
+    <Pressable
+      onPress={() => onToggleSection?.(keys, !allChecked)}
+      disabled={!onToggleSection}
+      style={styles.sectionMark}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: allChecked }}
+      accessibilityLabel={allChecked ? 'Desmarcar todos los ejercicios' : 'Marcar todos los ejercicios'}
+    >
+      <View style={[styles.checkbox, allChecked && styles.checkboxChecked]}>
+        {allChecked ? <Text style={styles.checkmark}>✓</Text> : null}
+      </View>
+    </Pressable>
   );
 }
 
@@ -381,10 +496,14 @@ function titleRepeatsLabel(label: string, title: string) {
   const normalizedLabel = normalizeBlockText(label);
   const normalizedTitle = normalizeBlockText(title);
   if (!normalizedLabel || !normalizedTitle) return false;
-  return normalizedTitle === normalizedLabel || normalizedTitle.startsWith(`${normalizedLabel} `);
+  if (normalizedTitle === normalizedLabel || normalizedTitle.startsWith(`${normalizedLabel} `)) {
+    return true;
+  }
+  const escaped = normalizedLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`).test(normalizedTitle);
 }
 
-function WorkoutBlockCard({ block, showTimer, ...itemProps }: BlockCardProps) {
+function WorkoutBlockCard({ block, showTimer, timerSessionKey, timerCompleted = false, ...itemProps }: BlockCardProps) {
   if (block.text !== undefined) {
     return <WorkoutTextCard block={block} {...itemProps} />;
   }
@@ -395,16 +514,24 @@ function WorkoutBlockCard({ block, showTimer, ...itemProps }: BlockCardProps) {
 
   const { blockTitle, pillTiming } = splitBlockTimingMetadata(block.timing);
   const timingParts = parseTimingForDisplay(pillTiming, block.label);
-  const pillParts = timingParts.filter((part) => part.icon !== 'time' && part.icon !== 'info');
+  const roundParts = timingParts.filter((part) => part.icon === 'rounds');
+  const pillParts = timingParts.filter((part) => part.icon !== 'time' && part.icon !== 'info' && part.icon !== 'rounds');
   const timerPlan = showTimer ? resolveWorkoutBlockTimer(block) : null;
   const hideLabel = Boolean(blockTitle && titleRepeatsLabel(block.label, blockTitle));
 
   return (
-    <View style={styles.blockCard}>
+    <View style={[styles.blockCard, timerCompleted && styles.blockCardDone]}>
       <View style={styles.blockHeader}>
         <View style={styles.blockHeaderTop}>
           {hideLabel ? null : <Text style={styles.blockLabel}>{block.label}</Text>}
-          {blockTitle ? <Text style={styles.blockTitleText}>{blockTitle}</Text> : null}
+          {blockTitle || roundParts.length > 0 ? (
+            <View style={styles.blockTitleRow}>
+              {blockTitle ? <Text style={styles.blockTitleText}>{blockTitle}</Text> : null}
+              {roundParts.map((part, index) => (
+                <RoundsBadge key={`rounds-${part.value}-${index}`} part={part} />
+              ))}
+            </View>
+          ) : null}
         </View>
         {pillParts.length > 0 ? (
           <View style={styles.timingRow}>
@@ -415,9 +542,20 @@ function WorkoutBlockCard({ block, showTimer, ...itemProps }: BlockCardProps) {
         ) : null}
       </View>
 
-      {timerPlan ? <BlockTimerButton plan={timerPlan} block={block} /> : null}
+      {timerPlan ? (
+        <BlockTimerButton
+          plan={timerPlan}
+          block={block}
+          sessionKey={timerSessionKey}
+          blockKey={itemProps.blockKey}
+          completed={timerCompleted}
+        />
+      ) : null}
 
       <BlockItems items={block.items} {...itemProps} />
+      {itemProps.blockKey && itemProps.renderBlockResults
+        ? itemProps.renderBlockResults(itemProps.blockKey)
+        : null}
     </View>
   );
 }
@@ -430,15 +568,24 @@ export function WorkoutSection({
   sectionKey,
   completedItems,
   onToggleItem,
+  onToggleSection,
+  sectionItemKeys,
   onExercisePress,
   hasExerciseVideo,
   activeExerciseName,
+  activeVideoKey,
   onSendExerciseVideo,
   uploadingExerciseKey,
   sentExerciseKeys,
   renderAfterBlock,
+  renderBlockResults,
   showBlockTimers = false,
+  timerSessionKey,
+  completedTimerBlocks,
   renderExerciseExtra,
+  renderExerciseLoad,
+  renderExerciseVideo,
+  showChecklist = true,
 }: WorkoutSectionProps) {
   if (!content?.trim()) return null;
 
@@ -452,10 +599,14 @@ export function WorkoutSection({
     onExercisePress,
     hasExerciseVideo,
     activeExerciseName,
+    activeVideoKey,
     onSendExerciseVideo,
     uploadingExerciseKey,
     sentExerciseKeys,
     renderExerciseExtra,
+    renderExerciseLoad,
+    renderExerciseVideo,
+    showChecklist,
   };
 
   return (
@@ -463,6 +614,13 @@ export function WorkoutSection({
       <View style={styles.header}>
         <AppIcon name={icon} size={16} color={colors.textMuted} outlined />
         <Text style={styles.headerTitle}>{title}</Text>
+        {showChecklist && sectionItemKeys?.length && (onToggleSection || completedItems) ? (
+          <SectionMarkAll
+            keys={sectionItemKeys}
+            completedItems={completedItems}
+            onToggleSection={onToggleSection}
+          />
+        ) : null}
       </View>
 
       {structured ? (
@@ -475,15 +633,19 @@ export function WorkoutSection({
                 <WorkoutBlockCard
                   block={block}
                   blockIndex={index}
+                  blockKey={blockKey}
                   showTimer={showBlockTimers}
+                  timerSessionKey={timerSessionKey}
+                  timerCompleted={Boolean(completedTimerBlocks?.has(blockKey))}
+                  renderBlockResults={renderBlockResults}
                   {...itemProps}
                 />
-                {renderAfterBlock ? renderAfterBlock(blockKey, index) : null}
+                {renderAfterBlock ? renderAfterBlock(blockKey, index, block.label) : null}
               </Fragment>
             );
           })}
         </View>
-      ) : sectionKey && (onToggleItem || completedItems?.[`${sectionKey}:text`]) ? (
+      ) : showChecklist && sectionKey && (onToggleItem || completedItems?.[`${sectionKey}:text`]) ? (
         <Pressable
           onPress={() => onToggleItem?.(`${sectionKey}:text`)}
           disabled={!onToggleItem}
@@ -501,10 +663,19 @@ export function WorkoutSection({
       {plain ? (
         <FreeTextVideoChips
           videos={plain.videos}
+          videoKeyPrefix={sectionKey ? `${sectionKey}:text` : undefined}
           activeExerciseName={activeExerciseName}
+          activeVideoKey={activeVideoKey}
           onExercisePress={onExercisePress}
+          renderExerciseVideo={renderExerciseVideo}
         />
       ) : null}
+
+      {!structured && sectionKey && renderExerciseLoad
+        ? renderExerciseLoad(`${sectionKey}:text`, title)
+        : null}
+      {!structured && sectionKey && renderBlockResults ? renderBlockResults(`${sectionKey}:text`) : null}
+      {!structured && sectionKey && renderAfterBlock ? renderAfterBlock(`${sectionKey}:text`, 0, title) : null}
     </Card>
   );
 }
@@ -512,10 +683,11 @@ export function WorkoutSection({
 const styles = StyleSheet.create({
   card: {
     marginBottom: 0,
-    padding: 16,
-    backgroundColor: brandColor('card', '#12161C'),
-    borderColor: brandColor('cardBorder', '#2C313A'),
-    borderRadius: 14,
+    padding: 0,
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
+    borderWidth: 0,
+    borderRadius: 0,
     shadowOpacity: 0,
     elevation: 0,
   },
@@ -533,6 +705,9 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     flex: 1,
   },
+  sectionMark: {
+    padding: 4,
+  },
   paragraph: {
     fontFamily: fontUiRegular,
     fontWeight: 'normal',
@@ -541,15 +716,24 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   blocks: {
-    gap: 16,
+    gap: 14,
   },
   blockDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: brandColor('cardBorder', '#2C313A'),
-    marginVertical: 4,
+    height: 0,
   },
   blockCard: {
     gap: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 184, 212, 0.34)',
+    borderRadius: 16,
+    padding: 14,
+    backgroundColor: 'rgba(0, 184, 212, 0.035)',
+    boxShadow: '0 0 16px rgba(0, 184, 212, 0.16)',
+  },
+  blockCardDone: {
+    borderColor: 'rgba(47, 158, 98, 0.38)',
+    backgroundColor: 'rgba(72, 187, 120, 0.12)',
+    boxShadow: '0 0 16px rgba(47, 158, 98, 0.16)',
   },
   blockHeader: {
     gap: 4,
@@ -566,12 +750,44 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
+  blockTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   blockTitleText: {
+    flex: 1,
+    minWidth: 0,
     fontFamily: fontUiSemibold,
     fontWeight: 'normal',
     color: colors.text,
     fontSize: 16,
     lineHeight: 22,
+  },
+  roundsBadge: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexShrink: 0,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: borderRadius.sm,
+    backgroundColor: withAlpha(colors.accent, '18'),
+  },
+  roundsValue: {
+    fontFamily: fontUiSemibold,
+    fontWeight: 'normal',
+    color: colors.text,
+    fontSize: 20,
+    lineHeight: 24,
+  },
+  roundsUnit: {
+    fontFamily: fontUiSemibold,
+    fontWeight: 'normal',
+    color: colors.text,
+    fontSize: 15,
+    lineHeight: 20,
   },
   blockInstruction: {
     fontFamily: fontUiRegular,
@@ -681,8 +897,9 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   itemMetricInline: {
-    flexShrink: 0,
-    maxWidth: '46%',
+    flexGrow: 0,
+    flexShrink: 1,
+    minWidth: 0,
     fontFamily: fontUiRegular,
     fontWeight: 'normal',
     color: brandColor('body', '#C5CAD3'),
@@ -721,6 +938,12 @@ const styles = StyleSheet.create({
   },
   noteCard: {
     gap: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 184, 212, 0.34)',
+    borderRadius: 16,
+    padding: 14,
+    backgroundColor: 'rgba(0, 184, 212, 0.035)',
+    boxShadow: '0 0 16px rgba(0, 184, 212, 0.16)',
   },
   noteTitle: {
     fontFamily: fontUiSemibold,

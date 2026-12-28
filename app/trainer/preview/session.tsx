@@ -123,6 +123,7 @@ export default function TrainerPreviewSessionScreen() {
         workout={workout}
         meta={[previewItem.dayLabel, workout.estimatedDuration].filter(Boolean).join(' · ')}
         scheduledDateLabel={scheduledDateLabel}
+        programName={previewState.planTitle || previewState.program.name}
         checklist={[]}
         completed={{}}
         feelings=""

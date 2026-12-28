@@ -13,6 +13,7 @@ interface ExerciseRowProps {
   hasVideo?: boolean;
   isVideoActive?: boolean;
   onToggle?: () => void;
+  showCheckbox?: boolean;
   onOpenVideo?: () => void;
   onSendVideo?: () => void;
   isSendingVideo?: boolean;
@@ -30,6 +31,7 @@ export function ExerciseRow({
   hasVideo = false,
   isVideoActive = false,
   onToggle,
+  showCheckbox = true,
   onOpenVideo,
   onSendVideo,
   isSendingVideo = false,
@@ -47,24 +49,26 @@ export function ExerciseRow({
       ]}
     >
       <View style={styles.rowLine}>
-      {onToggle ? (
-        <Pressable
-          onPress={onToggle}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: completed }}
-          style={styles.checkboxPressable}
-        >
-          <View style={[styles.checkbox, completed && styles.checkboxChecked]}>
-            {completed ? <Text style={styles.checkmark}>✓</Text> : null}
+      {showCheckbox ? (
+        onToggle ? (
+          <Pressable
+            onPress={onToggle}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: completed }}
+            style={styles.checkboxPressable}
+          >
+            <View style={[styles.checkbox, completed && styles.checkboxChecked]}>
+              {completed ? <Text style={styles.checkmark}>✓</Text> : null}
+            </View>
+          </Pressable>
+        ) : (
+          <View style={styles.checkboxPressable}>
+            <View style={[styles.checkbox, completed && styles.checkboxChecked]}>
+              {completed ? <Text style={styles.checkmark}>✓</Text> : null}
+            </View>
           </View>
-        </Pressable>
-      ) : (
-        <View style={styles.checkboxPressable}>
-          <View style={[styles.checkbox, completed && styles.checkboxChecked]}>
-            {completed ? <Text style={styles.checkmark}>✓</Text> : null}
-          </View>
-        </View>
-      )}
+        )
+      ) : null}
 
       <View style={styles.mainLine}>
         <Pressable
@@ -83,7 +87,7 @@ export function ExerciseRow({
         </Pressable>
 
         {detail ? (
-          <Text style={styles.details} numberOfLines={1}>
+          <Text style={styles.details} numberOfLines={2}>
             {detail}
           </Text>
         ) : null}
@@ -218,8 +222,9 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   details: {
-    flexShrink: 0,
-    maxWidth: '46%',
+    flexGrow: 0,
+    flexShrink: 1,
+    minWidth: 0,
     fontFamily: fontUiRegular,
     fontWeight: 'normal',
     color: brandColor('body', '#C5CAD3'),

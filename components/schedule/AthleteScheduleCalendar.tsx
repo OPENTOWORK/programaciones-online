@@ -8,6 +8,7 @@ import { colors, spacing } from '@/constants/theme';
 import { useAthletePreviewEffectiveUser } from '@/hooks/useAthletePreviewMode';
 import { useAuth } from '@/hooks/useAuth';
 import { loadAthleteScheduleSources } from '@/lib/athleteSchedule';
+import type { AthleteScheduleVisibility } from '@/lib/athleteScheduleVisibility';
 import { createEmptySessionDraft } from '@/lib/trainerSessionDraft';
 import { createPersonalizedPlanPreviewProgram } from '@/lib/personalizedPlanContent';
 import { openCalendarDay, openScheduledSession } from '@/lib/sessionNavigation';
@@ -23,6 +24,7 @@ interface AthleteScheduleCalendarProps {
   hideHeader?: boolean;
   /** Sin tarjeta propia, para incrustarlo en la home. */
   plain?: boolean;
+  athleteVisibility?: AthleteScheduleVisibility;
 }
 
 export function AthleteScheduleCalendar({
@@ -32,6 +34,7 @@ export function AthleteScheduleCalendar({
   subtitle,
   hideHeader = false,
   plain = false,
+  athleteVisibility,
 }: AthleteScheduleCalendarProps) {
   const router = useAppNavigation();
   const { user: authUser } = useAuth();
@@ -92,6 +95,13 @@ export function AthleteScheduleCalendar({
     () => ({ plans, workouts, program }),
     [plans, workouts, program],
   );
+  const visibility =
+    athleteVisibility ??
+    (program && plans.length > 0
+      ? 'mixed'
+      : plans.length > 0
+        ? 'pastAndPresent'
+        : 'currentWeek');
 
   if (loading && plans.length === 0) {
     return (
@@ -116,6 +126,7 @@ export function AthleteScheduleCalendar({
         athleteSchedule={calendarItems}
         variant="athlete"
         flush={plain}
+        athleteVisibility={visibility}
         onDayPress={(date) => openCalendarDay(router, date)}
         onSessionPress={(item) => openScheduledSession(router, item)}
       />

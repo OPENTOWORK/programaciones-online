@@ -3,17 +3,18 @@ import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import pg from 'pg';
+import { resolveDatabaseUrl } from './lib/supabaseDb.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const DATABASE_URL = process.env.DATABASE_URL;
 
 async function main() {
-  if (!DATABASE_URL) {
-    throw new Error('Falta DATABASE_URL en .env');
+  const databaseUrl = resolveDatabaseUrl();
+  if (!databaseUrl) {
+    throw new Error('Falta DATABASE_URL (o SUPABASE_DB_PASSWORD) en .env');
   }
 
   const sql = readFileSync(join(__dirname, '..', 'supabase', 'session-block-comments.sql'), 'utf8');
-  const client = new pg.Client({ connectionString: DATABASE_URL, ssl: { rejectUnauthorized: false } });
+  const client = new pg.Client({ connectionString: databaseUrl, ssl: { rejectUnauthorized: false } });
 
   await client.connect();
   await client.query(sql);

@@ -23,6 +23,9 @@ export type AthletePreviewRoute =
         rounds?: string;
         title?: string;
         block?: string;
+        interval?: string;
+        sessionKey?: string;
+        blockKey?: string;
       };
     };
 
@@ -77,6 +80,9 @@ function matchPath(pathname: string, params: Record<string, string>): AthletePre
           rounds: params.rounds,
           title: params.title,
           block: params.block,
+          interval: params.interval,
+          sessionKey: params.sessionKey,
+          blockKey: params.blockKey,
         },
       },
     };
@@ -246,6 +252,9 @@ export function athletePreviewRouteParams(route: AthletePreviewRoute): Record<st
         rounds: route.params.rounds,
         title: route.params.title,
         block: route.params.block,
+        interval: route.params.interval,
+        sessionKey: route.params.sessionKey,
+        blockKey: route.params.blockKey,
       };
     default:
       return {};
