@@ -14,8 +14,8 @@ const CHECK_TIMEOUT_MS = 4000;
 let updateGateReady = false;
 
 /**
- * Comprueba al arrancar (y cada vez que la app vuelve al primer plano) si la versión
- * instalada sigue soportada. Nunca bloquea el arranque: si la consulta falla, se sigue.
+ * Comprueba al arrancar (y cada vez que la app vuelve al primer plano) si hay
+ * una versión nueva. Si la hay, se obliga a actualizar. Si la consulta falla, se sigue.
  */
 export function useAppUpdateGate() {
   const [status, setStatus] = useState<AppUpdateStatus>(NO_UPDATE_REQUIRED);

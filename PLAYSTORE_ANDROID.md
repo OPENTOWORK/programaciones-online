@@ -6,7 +6,7 @@
 | --- | --- |
 | Nombre en Play Console | Training ProgLine |
 | Nombre del paquete | `com.trainingprogline.app` |
-| Versión | 1.0.26 (versionCode 27) |
+| Versión | 1.0.27 (versionCode 28) |
 | Política de privacidad (URL pública) | `https://carlosgarciacano87-dev.github.io/app-progras/privacy.html` |
 | Eliminación de cuenta (URL pública) | `https://carlosgarciacano87-dev.github.io/app-progras/account-deletion.html` |
 

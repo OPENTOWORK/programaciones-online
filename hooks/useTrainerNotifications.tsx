@@ -11,6 +11,7 @@ import {
 
 import { useAppointments } from '@/hooks/useAppointments';
 import { useAthletes } from '@/hooks/useAthletes';
+import { useEffectiveRole } from '@/hooks/useAthletePreviewMode';
 import { useAuth } from '@/hooks/useAuth';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { fetchAthletes, isAdminRole, isTrainerRole } from '@/lib/athleteService';
@@ -156,7 +157,8 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
   const { athletes, isLoading: athletesLoading, refresh: refreshAthletes, patchAthlete } =
     useAthletes();
   const [adminAthletes, setAdminAthletes] = useState<typeof athletes | null>(null);
-  const notificationAthletes = isAdminRole(user?.role) && adminAthletes ? adminAthletes : athletes;
+  const role = useEffectiveRole();
+  const notificationAthletes = isAdminRole(role) && adminAthletes ? adminAthletes : athletes;
   const { upcoming, isLoading: appointmentsLoading, viewerId, isTrainer, refresh: refreshAppointments } =
     useAppointments();
 
@@ -182,17 +184,17 @@ function TrainerNotificationsProviderInner({ children }: { children: ReactNode }
   );
 
   const loadAdminAthletes = useCallback(async () => {
-    if (isDemoMode || !isAdminRole(user?.role) || !user?.id) {
+    if (isDemoMode || !isAdminRole(role) || !user?.id) {
       setAdminAthletes(null);
       return;
     }
     const data = await fetchAthletes({
-      role: user.role,
+      role,
       trainerId: user.id,
       includeAssignedToOthers: true,
     });
     setAdminAthletes((current) => preserveLocalAlertClears(data, current));
-  }, [isDemoMode, user?.id, user?.role]);
+  }, [isDemoMode, role, user?.id]);
 
   const loadChatPreviews = useCallback(async () => {
     if (isDemoMode) {

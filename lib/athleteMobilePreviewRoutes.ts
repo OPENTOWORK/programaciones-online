@@ -10,7 +10,7 @@ export type AthletePreviewRoute =
   | { name: 'program-chat'; params: { id: string } }
   | { name: 'workout'; params: { id: string; date?: string; preview?: string } }
   | { name: 'athlete-session'; params: { id: string; date?: string } }
-  | { name: 'calendar'; params: { date: string } }
+  | { name: 'calendar'; params: { date: string; programId?: string; planId?: string } }
   | { name: 'intake'; params: { returnTo?: string; templateId?: string } }
   | {
       name: 'timer';
@@ -99,11 +99,27 @@ function matchPath(pathname: string, params: Record<string, string>): AthletePre
   }
 
   if (path === '/calendar/[date]' && params.date) {
-    return { kind: 'route', route: { name: 'calendar', params: { date: params.date } } };
+    return {
+      kind: 'route',
+      route: {
+        name: 'calendar',
+        params: { date: params.date, programId: params.programId, planId: params.planId },
+      },
+    };
   }
   const calendar = path.match(/^\/calendar\/([^/]+)$/);
   if (calendar) {
-    return { kind: 'route', route: { name: 'calendar', params: { date: decodePart(calendar[1]) } } };
+    return {
+      kind: 'route',
+      route: {
+        name: 'calendar',
+        params: {
+          date: decodePart(calendar[1]),
+          programId: params.programId,
+          planId: params.planId,
+        },
+      },
+    };
   }
 
   if (path === '/plan/[id]' && params.id) {
@@ -239,7 +255,11 @@ export function athletePreviewRouteParams(route: AthletePreviewRoute): Record<st
     case 'athlete-session':
       return { id: route.params.id, date: route.params.date };
     case 'calendar':
-      return { date: route.params.date };
+      return {
+        date: route.params.date,
+        programId: route.params.programId,
+        planId: route.params.planId,
+      };
     case 'intake':
       return { returnTo: route.params.returnTo, templateId: route.params.templateId };
     case 'timer':

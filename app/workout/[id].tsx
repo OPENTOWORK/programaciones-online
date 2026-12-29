@@ -203,7 +203,13 @@ export default function WorkoutDetailScreen() {
           void runner.save(true).then((ok) => {
             if (!ok) return;
             if (date) {
-              router.replace({ pathname: '/calendar/[date]', params: { date } });
+              router.replace({
+                pathname: '/calendar/[date]',
+                params: {
+                  date,
+                  ...(workout.programId ? { programId: workout.programId } : {}),
+                },
+              });
               return;
             }
             router.back('/tabs/programs');

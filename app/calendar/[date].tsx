@@ -24,14 +24,35 @@ import {
   type AthleteScheduleVisibility,
 } from '@/lib/athleteScheduleVisibility';
 import { canEnterHypeCatalogProgram, isPaidHypeCatalogProgram } from '@/lib/hypeCatalog';
-import { filterActivePersonalizedPlanGroups, groupPersonalizedPlans } from '@/lib/personalizedPlanGroups';
+import {
+  filterActivePersonalizedPlanGroups,
+  findPlanGroup,
+  groupPersonalizedPlans,
+} from '@/lib/personalizedPlanGroups';
 import { formatDayLabel } from '@/lib/programSchedulePreview';
 import { openScheduledSession } from '@/lib/sessionNavigation';
+import type { AthletePlan, Program } from '@/lib/types';
+
+function canOpenCatalogProgram(
+  program: Program | undefined,
+  role: string | undefined,
+  hasProgramEntitlement: (programId: string) => boolean,
+) {
+  if (!program) return false;
+  if (!isPaidHypeCatalogProgram(program)) return true;
+  return canEnterHypeCatalogProgram(role) || hasProgramEntitlement(program.id);
+}
 
 export default function CalendarDayScreen() {
   const router = useAppNavigation();
-  const params = useEmbeddedRouteParams<{ date?: string | string[] }>();
+  const params = useEmbeddedRouteParams<{
+    date?: string | string[];
+    programId?: string | string[];
+    planId?: string | string[];
+  }>();
   const date = normalizeRouteParam(params.date);
+  const programIdParam = normalizeRouteParam(params.programId);
+  const planIdParam = normalizeRouteParam(params.planId);
   const { user: authUser } = useAuth();
   const previewUser = useAthletePreviewEffectiveUser();
   const user = previewUser ?? authUser;
@@ -39,18 +60,16 @@ export default function CalendarDayScreen() {
   const { getById } = usePrograms();
   const hasProgramEntitlement = useProgramEntitlement();
   const [loading, setLoading] = useState(true);
-  const [plans, setPlans] = useState<Awaited<ReturnType<typeof loadAthleteScheduleSources>>['plans']>([]);
+  const [plans, setPlans] = useState<AthletePlan[]>([]);
   const [workouts, setWorkouts] = useState<Awaited<ReturnType<typeof loadAthleteScheduleSources>>['workouts']>([]);
 
   const currentProgram = user?.currentProgramId ? getById(user.currentProgramId) : undefined;
-  const activeProgram =
-    currentProgram &&
-    (!isPaidHypeCatalogProgram(currentProgram) ||
-      canEnterHypeCatalogProgram(user?.role) ||
-      hasProgramEntitlement(currentProgram.id))
-      ? currentProgram
-      : undefined;
+  const requestedProgram = programIdParam ? getById(programIdParam) : currentProgram;
+  const catalogProgram = canOpenCatalogProgram(requestedProgram, user?.role, hasProgramEntitlement)
+    ? requestedProgram
+    : undefined;
   const dayDate = useMemo(() => (date ? new Date(`${date}T12:00:00`) : new Date()), [date]);
+  const loadProgramId = programIdParam ?? (planIdParam ? undefined : catalogProgram?.id);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,7 +81,7 @@ export default function CalendarDayScreen() {
       }
 
       setLoading(true);
-      const data = await loadAthleteScheduleSources(user.id, activeProgram?.id);
+      const data = await loadAthleteScheduleSources(user.id, loadProgramId);
       if (cancelled) return;
       const activePlanIds = new Set(
         filterActivePersonalizedPlanGroups(groupPersonalizedPlans(data.plans)).flatMap((group) =>
@@ -79,31 +98,67 @@ export default function CalendarDayScreen() {
     return () => {
       cancelled = true;
     };
-  }, [user?.id, activeProgram?.id, hasProgramEntitlement]);
+  }, [user?.id, loadProgramId, hasProgramEntitlement]);
+
+  const scopedSchedule = useMemo(() => {
+    if (programIdParam) {
+      return {
+        plans: [] as AthletePlan[],
+        workouts,
+        program: catalogProgram,
+      };
+    }
+
+    if (planIdParam) {
+      const group = findPlanGroup(groupPersonalizedPlans(plans), planIdParam);
+      return {
+        plans: group?.sessions ?? plans.filter((plan) => plan.id === planIdParam),
+        workouts: [],
+        program: undefined,
+      };
+    }
+
+    if (plans.length > 0) {
+      return {
+        plans,
+        workouts: [],
+        program: undefined,
+      };
+    }
+
+    return {
+      plans: [] as AthletePlan[],
+      workouts,
+      program: catalogProgram,
+    };
+  }, [programIdParam, planIdParam, plans, workouts, catalogProgram]);
 
   const visibility: AthleteScheduleVisibility =
-    activeProgram && plans.length > 0 ? 'mixed' : plans.length > 0 ? 'pastAndPresent' : 'currentWeek';
+    scopedSchedule.plans.length > 0 ? 'pastAndPresent' : 'currentWeek';
   const dateBlocked =
-    showsAthleteExperience &&
-    !isDateVisibleForAthlete(dayDate, visibility === 'mixed' ? 'pastAndPresent' : visibility);
+    showsAthleteExperience && !isDateVisibleForAthlete(dayDate, visibility);
 
   const daySessions = useMemo(() => {
     const items = buildAthleteCalendarItems({
-      plans,
-      workouts,
-      program: activeProgram,
+      plans: scopedSchedule.plans,
+      workouts: scopedSchedule.workouts,
+      program: scopedSchedule.program,
       focusDate: dayDate,
       viewMode: 'day',
     });
     const visibleItems = showsAthleteExperience ? filterAthleteCalendarItems(items, visibility) : items;
     return { items: visibleItems, sessions: sessionsForDate(visibleItems, dayDate) };
-  }, [plans, workouts, activeProgram, dayDate, showsAthleteExperience, visibility]);
+  }, [scopedSchedule, dayDate, showsAthleteExperience, visibility]);
+
+  const sourceLabel = scopedSchedule.program?.name
+    ?? scopedSchedule.plans[0]?.title
+    ?? undefined;
 
   return (
     <ScreenWrapper>
       <SectionHeader
         title={formatDayLabel(dayDate)}
-        subtitle="Sesiones programadas para este día"
+        subtitle={sourceLabel ? `${sourceLabel} · Sesiones de este día` : 'Sesiones programadas para este día'}
       />
 
       {loading ? (
@@ -137,7 +192,7 @@ export default function CalendarDayScreen() {
             >
               <Text style={styles.sessionName}>{session.name}</Text>
               <Text style={styles.sessionMeta}>
-                {session.dayLabel} · {session.estimatedDuration}
+                {[sourceLabel, session.dayLabel, session.estimatedDuration].filter(Boolean).join(' · ')}
               </Text>
               <Text style={styles.sessionHint}>
                 {session.kind === 'pdf'
@@ -150,8 +205,8 @@ export default function CalendarDayScreen() {
       )}
 
       <AthleteScheduleCalendar
-        program={activeProgram}
-        assignedPlans={plans}
+        program={scopedSchedule.program}
+        assignedPlans={scopedSchedule.plans}
         title="Calendario completo"
         athleteVisibility={showsAthleteExperience ? visibility : undefined}
       />

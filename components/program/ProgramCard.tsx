@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppNavigation } from '@/hooks/useAppNavigation';
-import { useAthletePreviewMode } from '@/hooks/useAthletePreviewMode';
+import { useAthletePreviewMode, useEffectiveRole } from '@/hooks/useAthletePreviewMode';
 
 import { PlanBrandSilverIcon } from '@/components/program/planBrandUi';
 import { ProgramPurchaseSheet } from '@/components/store/ProgramPurchaseSheet';
@@ -67,8 +67,9 @@ export function ProgramCard({ program, layout = 'compact' }: ProgramCardProps) {
   const { user } = useAuth();
   const { refresh } = usePrograms();
   const purchases = usePurchases();
-  const isAdmin = !viewingAsAthlete && isAdminRole(user?.role);
-  const isStaff = !viewingAsAthlete && isTrainerRole(user?.role);
+  const role = useEffectiveRole();
+  const isAdmin = !viewingAsAthlete && isAdminRole(role);
+  const isStaff = !viewingAsAthlete && isTrainerRole(role);
   const isPaidCatalog = isPaidHypeCatalogProgram(program);
   const isComingSoon = isVenuePlaceholderProgram(program);
   const isWeeklyChallengePlaceholder = isHypeWeeklyChallengePlaceholder(program);

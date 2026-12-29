@@ -21,15 +21,18 @@ export interface AppReleaseRequirement {
 }
 
 export interface AppUpdateStatus {
-  /** `true` solo cuando hay certeza de que la versión instalada ya no está soportada. */
+  /** `true` cuando hay una versión más nueva y hay que actualizar para seguir. */
   updateRequired: boolean;
   currentVersion?: string;
   latestVersion?: string;
   storeUrl?: string;
   updateMessage?: string;
+  platform?: AppStorePlatform;
 }
 
-export const NO_UPDATE_REQUIRED: AppUpdateStatus = { updateRequired: false };
+export const NO_UPDATE_REQUIRED: AppUpdateStatus = {
+  updateRequired: false,
+};
 
 function parseOptionalInteger(value: unknown): number | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -54,11 +57,11 @@ function mapRow(row: Record<string, unknown>, platform: AppStorePlatform): AppRe
 }
 
 /**
- * Comprueba si la app instalada sigue soportada.
+ * Comprueba si hay una versión más nueva publicada.
  *
  * Falla siempre "en abierto": si no hay red, la tabla no existe o los datos son raros,
- * la app arranca con normalidad. Solo bloquea cuando el servidor dice explícitamente
- * que la versión instalada es demasiado antigua.
+ * la app arranca con normalidad. Si el servidor indica una versión posterior a la
+ * instalada, se obliga a actualizar.
  */
 export async function fetchAppUpdateStatus(): Promise<AppUpdateStatus> {
   const platform = currentStorePlatform();
@@ -88,8 +91,14 @@ export async function fetchAppUpdateStatus(): Promise<AppUpdateStatus> {
     build !== null &&
     requirement.minSupportedBuild !== undefined &&
     build < requirement.minSupportedBuild;
+  const newerPublished = Boolean(
+    version &&
+      requirement.latestVersion &&
+      isVersionOutdated(version, requirement.latestVersion),
+  );
+  const updateRequired = versionOutdated || buildOutdated || newerPublished;
 
-  if (!versionOutdated && !buildOutdated) return NO_UPDATE_REQUIRED;
+  if (!updateRequired) return NO_UPDATE_REQUIRED;
 
   logReleaseDiagnostic('app_update_required', {
     platform,
@@ -97,6 +106,7 @@ export async function fetchAppUpdateStatus(): Promise<AppUpdateStatus> {
     currentBuild: build ?? 'unknown',
     minSupportedVersion: requirement.minSupportedVersion,
     minSupportedBuild: requirement.minSupportedBuild ?? 'none',
+    latestVersion: requirement.latestVersion ?? 'none',
   });
 
   return {
@@ -105,5 +115,6 @@ export async function fetchAppUpdateStatus(): Promise<AppUpdateStatus> {
     latestVersion: requirement.latestVersion,
     storeUrl: requirement.storeUrl,
     updateMessage: requirement.updateMessage,
+    platform,
   };
 }

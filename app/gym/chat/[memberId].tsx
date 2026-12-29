@@ -1,4 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useAppNavigation } from '@/hooks/useAppNavigation';
+import { useEmbeddedRouteParams } from '@/hooks/useEmbeddedRouteParams';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { GymErrorBanner, GymScreen } from '@/components/gym/GymScreen';
@@ -13,8 +14,8 @@ import { useGymMemberMessages } from '@/hooks/useGymMemberMessages';
 import { gymMemberFullName } from '@/lib/gymTypes';
 
 export default function GymMemberChatScreen() {
-  const router = useRouter();
-  const { memberId } = useLocalSearchParams<{ memberId: string }>();
+  const router = useAppNavigation();
+  const { memberId } = useEmbeddedRouteParams<{ memberId: string }>();
   const { gym } = useGym();
   const { conversations } = useGymChatInbox();
   const member = conversations.find((item) => item.member.id === memberId)?.member;

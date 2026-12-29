@@ -6,9 +6,8 @@ import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
 import { fontUiBold, fontUiRegular } from '@/constants/fonts';
 import { colors } from '@/constants/theme';
 import { useAthleteCededAccess } from '@/hooks/useAthleteCededAccess';
-import { useAthletePreviewMode } from '@/hooks/useAthletePreviewMode';
+import { useAthletePreviewMode, useEffectiveRole } from '@/hooks/useAthletePreviewMode';
 import { useTrainerMobilePreviewMode } from '@/hooks/useTrainerMobilePreview';
-import { useAuth } from '@/hooks/useAuth';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { usePrograms } from '@/hooks/usePrograms';
 import { isGymRole } from '@/lib/athleteService';
@@ -16,10 +15,10 @@ import { usesAthleteProgramFichas } from '@/lib/platformAccess';
 import { filterPlansForCededAthlete, filterPlansForUserRole } from '@/lib/programService';
 
 export default function ProgramsScreen() {
-  const { user } = useAuth();
   const preview = useAthletePreviewMode();
   const trainerPreview = useTrainerMobilePreviewMode();
-  const effectiveRole = preview.enabled ? 'atleta' : user?.role;
+  const staffRole = useEffectiveRole();
+  const effectiveRole = preview.enabled ? 'atleta' : staffRole;
   const { isCeded: isCededAthlete } = useAthleteCededAccess();
   const { plans, isLoading, error, refresh } = usePrograms();
   const visiblePlans = useMemo(() => {

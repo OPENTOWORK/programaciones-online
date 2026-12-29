@@ -379,7 +379,7 @@ export function ProgramSessionsCalendar({
             isNewSession={false}
             variant="athlete"
             athleteVisibility="currentWeek"
-            onDayPress={(date) => openCalendarDay(router, date)}
+            onDayPress={(date) => openCalendarDay(router, date, { programId: program.id })}
             onSessionPress={handleSessionPress}
           />
         )}

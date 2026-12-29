@@ -23,10 +23,11 @@ const minBuildRaw = readOption('min-build');
 const latestVersion = readOption('latest-version')?.trim();
 const message = readOption('message')?.trim();
 const fromAppJson = process.argv.includes('--from-app-json');
+const latestOnly = process.argv.includes('--latest-only');
 
 if (!platform || !['android', 'ios'].includes(platform)) {
   console.error(
-    'Uso: node scripts/set-app-release-requirement.mjs --platform android [--from-app-json] [--min-version 1.0.16] [--min-build 17] [--latest-version 1.0.16] [--message "Oye, actualiza"]',
+    'Uso: node scripts/set-app-release-requirement.mjs --platform android [--from-app-json] [--latest-only] [--min-version 1.0.16] [--min-build 17] [--latest-version 1.0.16] [--message "Oye, actualiza"]',
   );
   process.exit(1);
 }
@@ -47,7 +48,12 @@ if (fromAppJson) {
   }
 }
 
-if (!resolvedMinVersion) {
+if (latestOnly) {
+  if (!resolvedLatestVersion) {
+    console.error('Indica --latest-version o usa --from-app-json');
+    process.exit(1);
+  }
+} else if (!resolvedMinVersion) {
   console.error('Indica --min-version o usa --from-app-json');
   process.exit(1);
 }
@@ -61,23 +67,33 @@ const client = new pg.Client({ connectionString: dbUrl, ssl: { rejectUnauthorize
 await client.connect();
 
 try {
-  const { rows } = await client.query(
-    `update public.app_release_requirements
-     set min_supported_version = $2,
-         min_supported_build = coalesce($3, min_supported_build),
-         latest_version = coalesce($4, latest_version),
-         update_message = coalesce($5, update_message),
-         updated_at = now()
-     where platform = $1
-     returning platform, min_supported_version, min_supported_build, latest_version, update_message`,
-    [
-      platform,
-      resolvedMinVersion,
-      Number.isFinite(resolvedMinBuild) ? resolvedMinBuild : null,
-      resolvedLatestVersion ?? null,
-      message ?? null,
-    ],
-  );
+  const { rows } = latestOnly
+    ? await client.query(
+        `update public.app_release_requirements
+         set latest_version = $2,
+             update_message = coalesce($3, update_message),
+             updated_at = now()
+         where platform = $1
+         returning platform, min_supported_version, min_supported_build, latest_version, update_message`,
+        [platform, resolvedLatestVersion, message ?? null],
+      )
+    : await client.query(
+        `update public.app_release_requirements
+         set min_supported_version = $2,
+             min_supported_build = coalesce($3, min_supported_build),
+             latest_version = coalesce($4, latest_version),
+             update_message = coalesce($5, update_message),
+             updated_at = now()
+         where platform = $1
+         returning platform, min_supported_version, min_supported_build, latest_version, update_message`,
+        [
+          platform,
+          resolvedMinVersion,
+          Number.isFinite(resolvedMinBuild) ? resolvedMinBuild : null,
+          resolvedLatestVersion ?? null,
+          message ?? null,
+        ],
+      );
 
   if (rows.length === 0) {
     throw new Error(`No existe fila para platform=${platform}. Ejecuta npm run supabase:app-updates primero.`);

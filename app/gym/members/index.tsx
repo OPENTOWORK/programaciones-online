@@ -1,4 +1,6 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useAppNavigation } from '@/hooks/useAppNavigation';
+import { useEmbeddedRouteParams } from '@/hooks/useEmbeddedRouteParams';
+import { useGymLayoutWidth } from '@/hooks/useGymLayoutWidth';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Platform,
@@ -6,7 +8,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 
@@ -130,9 +131,9 @@ function memberLinkNotice(email: string, linked: boolean) {
 }
 
 export default function GymMembersScreen() {
-  const router = useRouter();
-  const { tab } = useLocalSearchParams<{ tab?: string | string[] }>();
-  const { width } = useWindowDimensions();
+  const router = useAppNavigation();
+  const { tab } = useEmbeddedRouteParams<{ tab?: string | string[] }>();
+  const width = useGymLayoutWidth();
   const { gym, permissions } = useGym();
   const { members, isLoading, error, refresh } = useGymMembers();
   const {

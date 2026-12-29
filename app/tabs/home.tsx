@@ -9,7 +9,7 @@ import { HomeBrandShowcase } from '@/components/home/HomeBrandShowcase';
 import { HorizontalPager } from '@/components/program/HorizontalPager';
 import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
 import { colors, spacing, typography } from '@/constants/theme';
-import { useAthletePreviewEffectiveUser, useAthletePreviewMode } from '@/hooks/useAthletePreviewMode';
+import { useAthletePreviewEffectiveUser, useAthletePreviewMode, useEffectiveRole } from '@/hooks/useAthletePreviewMode';
 import { useAuth } from '@/hooks/useAuth';
 import { isTrainerRole } from '@/lib/athleteService';
 
@@ -31,8 +31,9 @@ export default function HomeScreen() {
   const { user: authUser } = useAuth();
   const user = useAthletePreviewEffectiveUser() ?? authUser;
   const preview = useAthletePreviewMode();
+  const role = useEffectiveRole();
   const firstName = user?.name?.split(' ')[0] ?? 'atleta';
-  const isTrainer = !preview.enabled && isTrainerRole(user?.role);
+  const isTrainer = !preview.enabled && isTrainerRole(role);
 
   const scrollRef = useRef<ScrollView>(null);
 

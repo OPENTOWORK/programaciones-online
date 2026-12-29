@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { GymClassFormModal } from '@/components/gym/GymClassFormModal';
 import { GymClassTypeFormModal } from '@/components/gym/GymClassTypeFormModal';
@@ -13,6 +13,7 @@ import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
 import { SkeletonBlock } from '@/components/ui/SkeletonBlock';
 import { borderRadius, colors, spacing, typography, withAlpha } from '@/constants/theme';
 import { useGym } from '@/hooks/useGym';
+import { useGymLayoutWidth } from '@/hooks/useGymLayoutWidth';
 import { useGymSchedule } from '@/hooks/useGymData';
 import {
   duplicateGymClass,
@@ -34,7 +35,7 @@ function formatTime(iso: string) {
 }
 
 export default function GymScheduleScreen() {
-  const { width } = useWindowDimensions();
+  const width = useGymLayoutWidth();
   const { gym, permissions } = useGym();
   const {
     weekStart,

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useAppNavigation } from '@/hooks/useAppNavigation';
 
 import { GymTrainingLinkFormModal } from '@/components/gym/GymTrainingLinkFormModal';
 import {
@@ -102,7 +102,7 @@ function TrainingManageCard({
 }
 
 export default function GymTrainingScreen() {
-  const router = useRouter();
+  const router = useAppNavigation();
   const { gym, permissions } = useGym();
   const { items, classTypes, programs, isLoading, error, refresh } = useGymTrainingManage();
   const [formOpen, setFormOpen] = useState(false);

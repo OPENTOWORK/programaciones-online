@@ -15,7 +15,7 @@ import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
 import { colors, goalLabels, levelColors, spacing, typography } from '@/constants/theme';
 import { useAthleteIntakeForm } from '@/hooks/useAthleteIntakeForm';
 import { useAthleteIntakeForms } from '@/hooks/useAthleteIntakeForms';
-import { useAthletePreviewMode } from '@/hooks/useAthletePreviewMode';
+import { useAthletePreviewMode, useEffectiveRole } from '@/hooks/useAthletePreviewMode';
 import { useAuth } from '@/hooks/useAuth';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { useIntakeFormTemplates } from '@/hooks/useIntakeFormTemplates';
@@ -62,7 +62,8 @@ export default function ProfileScreen() {
   const { basics, measured, derived, refresh, latestMeasurement } = usePhysicalProfile();
   const { profile: nutrition, refresh: refreshNutrition } = useNutritionProfile();
   const { profile: training, refresh: refreshTraining } = useTrainingProfile();
-  const isAthlete = preview.enabled || !isTrainerRole(user?.role);
+  const role = useEffectiveRole();
+  const isAthlete = preview.enabled || !isTrainerRole(role);
   const store = usePurchases();
   const showPurchases = store.catalog.length > 0 || (store.snapshot?.purchases.length ?? 0) > 0;
   const { isComplete: intakeComplete, isLoading: intakeLoading, usesCustomForms } = useAthleteIntakeForm();

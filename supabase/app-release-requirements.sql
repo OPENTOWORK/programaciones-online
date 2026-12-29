@@ -1,8 +1,9 @@
 -- Versión mínima obligatoria por plataforma.
 --
--- Cuando la app instalada es anterior a `min_supported_version` (o a `min_supported_build`),
--- el cliente no carga y muestra una pantalla que lleva a la tienda a actualizar.
--- Se lee sin sesión: el bloqueo tiene que funcionar también antes de iniciar sesión.
+-- Cuando la app instalada es anterior a `latest_version`, `min_supported_version`
+-- o `min_supported_build`, el cliente no carga y muestra una pantalla que lleva
+-- a la tienda a actualizar. Se lee sin sesión: el bloqueo tiene que funcionar
+-- también antes de iniciar sesión.
 
 create table if not exists public.app_release_requirements (
   platform text primary key check (platform in ('android', 'ios')),
@@ -45,7 +46,7 @@ values
     '1.0.0',
     1,
     '1.0.18',
-    null,
+    'https://apps.apple.com/es/app/training-progline/id6810687197',
     'Hay una versión nueva en la App Store. Actualiza para seguir usando Training ProgLine.'
   )
 on conflict (platform) do update set

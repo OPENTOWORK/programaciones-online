@@ -1,12 +1,9 @@
-import { getAppTheme, type AppThemeDefinition } from '@/constants/appThemes';
+import type { AppThemeDefinition } from '@/constants/appThemes';
 import type { BrandColorOverrides } from '@/constants/theme';
 
-export type AthleteColorsId = 'night' | 'pastel';
+export type AthleteColorsId = 'pastel';
 
-/**
- * Colores del atleta, en la web y en la app instalada.
- * 'pastel' es rosa y blanco; 'night' vuelve a los de siempre.
- */
+/** Colores de todos los roles, en la web y en la app instalada: rosa y blanco. */
 export const ATHLETE_COLORS_DEFAULT: AthleteColorsId = 'pastel';
 
 export interface AthleteColors {
@@ -49,11 +46,6 @@ const PASTEL_THEME: AppThemeDefinition = {
 };
 
 const ATHLETE_COLORS: Record<AthleteColorsId, AthleteColors> = {
-  night: {
-    id: 'night',
-    label: 'Actuales',
-    theme: getAppTheme('night'),
-  },
   pastel: {
     id: 'pastel',
     label: 'Rosa y blanco',
@@ -82,7 +74,7 @@ const ATHLETE_COLORS: Record<AthleteColorsId, AthleteColors> = {
   },
 };
 
-export const ATHLETE_COLOR_OPTIONS: AthleteColors[] = [ATHLETE_COLORS.night, ATHLETE_COLORS.pastel];
+export const ATHLETE_COLOR_OPTIONS: AthleteColors[] = [ATHLETE_COLORS.pastel];
 
 export function getAthleteColors(id: AthleteColorsId = ATHLETE_COLORS_DEFAULT): AthleteColors {
   return ATHLETE_COLORS[id];

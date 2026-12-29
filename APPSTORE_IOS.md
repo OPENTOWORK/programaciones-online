@@ -6,7 +6,7 @@
 | --- | --- |
 | Nombre en App Store Connect | Training ProgLine |
 | Bundle ID | `com.trainingprogline.app` |
-| Versión | 1.0.26 (`expo.version`). Codemagic asigna el build. |
+| Versión | 1.0.27 (`expo.version`). Codemagic asigna el build. |
 | Build iOS | 1 (`expo.ios.buildNumber`). En Codemagic lo sustituye `PROJECT_BUILD_NUMBER`. |
 | Política de privacidad (URL pública) | `https://carlosgarciacano87-dev.github.io/app-progras/privacy.html` |
 | Eliminación de cuenta (en la app) | Perfil → **Eliminar cuenta** (`/profile/delete-account`) |

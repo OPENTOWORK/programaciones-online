@@ -307,6 +307,19 @@ export async function fetchMyGyms(): Promise<GymResult<GymMembershipContext[]>> 
   return { data: contexts };
 }
 
+/** Gimnasios que puede abrir un administrador aunque no esté en gym_users. */
+export async function fetchGymsForGlobalAdmin(): Promise<GymResult<Gym[]>> {
+  if (!isSupabaseConfigured) return { data: [] };
+
+  const supabase = getSupabase();
+  if (!supabase) return { data: [] };
+
+  const { data, error } = await supabase.from(GYMS).select(GYM_SELECT).order('name', { ascending: true });
+  if (error) return { error: friendlyError(error, 'No se pudieron cargar los gimnasios.') };
+
+  return { data: ((data ?? []) as Row[]).map(mapGym) };
+}
+
 export async function fetchGym(gymId: string): Promise<GymResult<Gym>> {
   const supabase = getSupabase();
   if (!supabase) return { error: 'Supabase no está disponible.' };

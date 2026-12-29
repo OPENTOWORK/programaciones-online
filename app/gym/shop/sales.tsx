@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useAppNavigation } from '@/hooks/useAppNavigation';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -13,7 +13,7 @@ import { colors, spacing, typography } from '@/constants/theme';
 import { useGymShop } from '@/hooks/useGymData';
 
 export default function GymShopSalesScreen() {
-  const router = useRouter();
+  const router = useAppNavigation();
   const { movements, isLoading, error, refresh } = useGymShop();
 
   return (

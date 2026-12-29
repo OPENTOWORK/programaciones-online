@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { colors, spacing, typography } from '@/constants/theme';
+import { useEffectiveRole } from '@/hooks/useAthletePreviewMode';
 import { useAuth } from '@/hooks/useAuth';
 import { useGymMembers } from '@/hooks/useGymData';
 import { useTrainerAthletePlans } from '@/hooks/useAthletePlans';
@@ -259,7 +260,8 @@ export function TrainerPlansPanel({
   const { user } = useAuth();
   const { members } = useGymMembers();
   const { plans, isLoading, refresh } = useTrainerAthletePlans(activePlanType);
-  const isAdmin = isAdminRole(user?.role);
+  const role = useEffectiveRole();
+  const isAdmin = isAdminRole(role);
   const isGymAudience = audience === 'gym';
   const [cededIds, setCededIds] = useState<Set<string> | null>(null);
 

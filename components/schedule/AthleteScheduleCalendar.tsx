@@ -127,7 +127,17 @@ export function AthleteScheduleCalendar({
         variant="athlete"
         flush={plain}
         athleteVisibility={visibility}
-        onDayPress={(date) => openCalendarDay(router, date)}
+        onDayPress={(date) =>
+          openCalendarDay(
+            router,
+            date,
+            program?.id
+              ? { programId: program.id }
+              : plans[0]?.id
+                ? { planId: plans[0].id }
+                : undefined,
+          )
+        }
         onSessionPress={(item) => openScheduledSession(router, item)}
       />
     </View>

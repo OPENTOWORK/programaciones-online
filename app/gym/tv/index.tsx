@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useAppNavigation } from '@/hooks/useAppNavigation';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { GymTvWorkoutBlocks } from '@/components/gym/GymTvWorkoutBlocks';
@@ -82,7 +82,7 @@ function SessionCard({
 }
 
 export default function GymTvBoardScreen() {
-  const router = useRouter();
+  const router = useAppNavigation();
   const {
     selectedDate,
     dateKey,

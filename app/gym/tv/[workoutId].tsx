@@ -1,4 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useAppNavigation } from '@/hooks/useAppNavigation';
+import { useEmbeddedRouteParams } from '@/hooks/useEmbeddedRouteParams';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
@@ -23,9 +24,9 @@ function formatTvDate(dateKey?: string) {
 }
 
 export default function GymTvDisplayScreen() {
-  const router = useRouter();
+  const router = useAppNavigation();
   const { gym } = useGym();
-  const params = useLocalSearchParams<{
+  const params = useEmbeddedRouteParams<{
     workoutId?: string | string[];
     programName?: string | string[];
     dateKey?: string | string[];

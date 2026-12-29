@@ -76,7 +76,7 @@ export function AthleteTabBar() {
 
   return (
     <View style={[styles.bar, { paddingBottom: bottomInset }]}>
-      {isTrainer ? null : <AthleteColorStripe />}
+      <AthleteColorStripe />
       {tabs.map((tab) => {
         const focused = tab.match(pathname);
 

@@ -62,7 +62,10 @@ export function getFeedbackChatHref(input: {
   }
 
   if (input.scheduledDate) {
-    return { pathname: '/calendar/[date]', params: { date: input.scheduledDate } };
+    return {
+      pathname: '/calendar/[date]',
+      params: { date: input.scheduledDate },
+    };
   }
 
   return '/tabs/progress';

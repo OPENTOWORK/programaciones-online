@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { AppIcon } from '@/components/ui/AppIcon';
 import { borderRadius, colors, spacing, typography, withAlpha } from '@/constants/theme';
 import type { AppIconName } from '@/constants/icons';
+import { useEffectiveRole } from '@/hooks/useAthletePreviewMode';
 import { useAuth } from '@/hooks/useAuth';
 import { useSupportUnreadBadge } from '@/hooks/useSupportUnreadBadge';
 import { useTrainerNotifications } from '@/hooks/useTrainerNotifications';
@@ -30,7 +31,8 @@ export function TrainerMobileHome({ embedded = false }: { embedded?: boolean }) 
   const { user } = useAuth();
   const { items, counts, chatUnread, isLoading } = useTrainerNotifications();
   const { count: supportCount } = useSupportUnreadBadge();
-  const isAdmin = isAdminRole(user?.role);
+  const role = useEffectiveRole();
+  const isAdmin = isAdminRole(role);
   const firstName = user?.name?.split(' ')[0] ?? 'entrenador';
   const pending = items.filter((item) => !item.done).slice(0, 6);
 

@@ -7,7 +7,7 @@ export type AppStorePlatform = 'android' | 'ios';
 
 export const ANDROID_STORE_URL =
   'https://play.google.com/store/apps/details?id=com.trainingprogline.app';
-export const IOS_STORE_URL = 'https://apps.apple.com/app/training-progline/id0000000000';
+export const IOS_STORE_URL = 'https://apps.apple.com/es/app/training-progline/id6810687197';
 
 export function currentStorePlatform(): AppStorePlatform | null {
   if (Platform.OS === 'android') return 'android';

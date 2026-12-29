@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useAppNavigation } from '@/hooks/useAppNavigation';
 
 import {
   GymEmptyState,
@@ -412,7 +412,7 @@ function PaymentRow({
   canDelete: boolean;
   onDelete: () => void;
 }) {
-  const router = useRouter();
+  const router = useAppNavigation();
   const links = entry.links;
   const memberLabel = links?.memberName ?? entry.counterparty;
   const originLabel = links?.originLabel;
@@ -492,7 +492,7 @@ function PendingPaymentRow({
   canCollect: boolean;
   onCollect: () => void;
 }) {
-  const router = useRouter();
+  const router = useAppNavigation();
 
   const openMember = () => {
     router.push({ pathname: '/gym/members/[id]', params: { id: payment.memberId } });

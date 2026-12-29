@@ -1,6 +1,5 @@
-import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import {
   GymEmptyState,
@@ -13,7 +12,9 @@ import { TrainerOverviewKpis, type TrainerKpi } from '@/components/trainer/Train
 import { Button } from '@/components/ui/Button';
 import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
 import { borderRadius, colors, spacing, typography, withAlpha } from '@/constants/theme';
+import { useAppNavigation } from '@/hooks/useAppNavigation';
 import { useGym } from '@/hooks/useGym';
+import { useGymLayoutWidth } from '@/hooks/useGymLayoutWidth';
 import { useGymDashboard } from '@/hooks/useGymData';
 import {
   GYM_SUBSCRIPTION_STATUS_LABELS,
@@ -39,8 +40,8 @@ function occupancy(gymClass: GymClass) {
 }
 
 export default function GymDashboardScreen() {
-  const router = useRouter();
-  const { width } = useWindowDimensions();
+  const router = useAppNavigation();
+  const width = useGymLayoutWidth();
   const { gym } = useGym();
   const { stats, subscription, upcomingClasses, recentMembers, isLoading, error, refresh } =
     useGymDashboard();

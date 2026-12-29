@@ -1,4 +1,6 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useAppNavigation } from '@/hooks/useAppNavigation';
+import { useEmbeddedRouteParams } from '@/hooks/useEmbeddedRouteParams';
+import { useGymLayoutWidth } from '@/hooks/useGymLayoutWidth';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -7,7 +9,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 
@@ -141,12 +142,12 @@ function SelectedMemberChat({
 }
 
 export default function GymChatScreen() {
-  const router = useRouter();
-  const { memberId } = useLocalSearchParams<{ memberId?: string | string[] }>();
+  const router = useAppNavigation();
+  const { memberId } = useEmbeddedRouteParams<{ memberId?: string | string[] }>();
   const selectedId = Array.isArray(memberId) ? memberId[0] : memberId;
   const { conversations, isLoading, error, refresh } = useGymChatInbox();
   const [query, setQuery] = useState('');
-  const { width } = useWindowDimensions();
+  const width = useGymLayoutWidth();
   const split = width >= 960;
 
   const filtered = useMemo(() => {

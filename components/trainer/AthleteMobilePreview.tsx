@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import HomeScreen from '@/app/tabs/home';
@@ -10,14 +10,8 @@ import { AthleteMobilePreviewStack } from '@/components/trainer/AthleteMobilePre
 import { DevicePreviewPair } from '@/components/trainer/DevicePreviewFrame';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { AthleteColorStripe } from '@/components/ui/AthleteColorStripe';
-import { HeaderBackButton } from '@/components/ui/HeaderBackButton';
 import { MobileShell } from '@/components/ui/MobileShell';
-import {
-  ATHLETE_COLORS_DEFAULT,
-  ATHLETE_COLOR_OPTIONS,
-  getAthleteColors,
-  type AthleteColorsId,
-} from '@/constants/athleteColors';
+import { getAthleteColors } from '@/constants/athleteColors';
 import { colors, spacing, typography } from '@/constants/theme';
 import type { AppIconName } from '@/constants/icons';
 import {
@@ -129,124 +123,17 @@ function PreviewTabContent() {
   );
 }
 
-function PreviewModeToggle({ onOpenTrainer }: { onOpenTrainer?: () => void }) {
-  const { simulateCededAthlete, setSimulateCededAthlete } = useAthletePreviewMode();
-
-  return (
-    <View style={styles.modeRow}>
-      <Pressable
-        onPress={() => setSimulateCededAthlete(false)}
-        style={({ pressed }) => [
-          styles.modeChip,
-          !simulateCededAthlete && styles.modeChipActive,
-          pressed && styles.modeChipPressed,
-        ]}
-      >
-        <Text style={[styles.modeChipText, !simulateCededAthlete && styles.modeChipTextActive]}>
-          Atleta normal
-        </Text>
-      </Pressable>
-      <Pressable
-        onPress={() => setSimulateCededAthlete(true)}
-        style={({ pressed }) => [
-          styles.modeChip,
-          simulateCededAthlete && styles.modeChipActive,
-          pressed && styles.modeChipPressed,
-        ]}
-      >
-        <Text style={[styles.modeChipText, simulateCededAthlete && styles.modeChipTextActive]}>
-          Atleta cedido
-        </Text>
-      </Pressable>
-      {onOpenTrainer ? (
-        <Pressable
-          onPress={onOpenTrainer}
-          style={({ pressed }) => [styles.modeChip, styles.modeChipTrainer, pressed && styles.modeChipPressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Ver vista móvil del entrenador"
-        >
-          <Text style={styles.modeChipTrainerText}>Entrenador</Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
-function PreviewColorsToggle({
-  value,
-  onChange,
-}: {
-  value: AthleteColorsId;
-  onChange: (id: AthleteColorsId) => void;
-}) {
-  return (
-    <View style={styles.modeRow}>
-      <Text style={styles.modeRowLabel}>Colores</Text>
-      {ATHLETE_COLOR_OPTIONS.map((option) => {
-        const active = option.id === value;
-        return (
-          <Pressable
-            key={option.id}
-            onPress={() => onChange(option.id)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            style={({ pressed }) => [
-              styles.modeChip,
-              active && styles.modeChipActive,
-              pressed && styles.modeChipPressed,
-            ]}
-          >
-            <Text style={[styles.modeChipText, active && styles.modeChipTextActive]}>{option.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-function AthleteMobilePreviewIntro({
-  onOpenTrainer,
-  colorsId,
-  onChangeColors,
-}: {
-  onOpenTrainer?: () => void;
-  colorsId: AthleteColorsId;
-  onChangeColors: (id: AthleteColorsId) => void;
-}) {
-  return (
-    <View style={styles.intro}>
-      <View style={styles.backRow}>
-        <HeaderBackButton />
-      </View>
-      <Text style={styles.title}>Vista móvil del atleta</Text>
-      <Text style={styles.subtitle}>
-        Así ven la app los atletas en el móvil. Los atletas cedidos a un entrenador no ven gimnasios
-        y en programas solo tienen nutrición; el resto ve la app completa. En «Atleta cedido» se
-        muestra la programación de {CEDED_ATHLETE_MOBILE_PREVIEW_EMAIL}.
-      </Text>
-      <PreviewModeToggle onOpenTrainer={onOpenTrainer} />
-      <PreviewColorsToggle value={colorsId} onChange={onChangeColors} />
-    </View>
-  );
-}
-
-export function AthleteMobilePreview({ onOpenTrainer }: { onOpenTrainer?: () => void }) {
-  const [colorsId, setColorsId] = useState<AthleteColorsId>(ATHLETE_COLORS_DEFAULT);
-  const { palette } = getAthleteColors(colorsId).theme;
+export function AthleteMobilePreview({ ceded = false }: { ceded?: boolean }) {
+  const { palette } = getAthleteColors().theme;
 
   return (
     <View style={styles.page}>
-      <AthletePreviewProvider>
-        <AthleteMobilePreviewIntro
-          onOpenTrainer={onOpenTrainer}
-          colorsId={colorsId}
-          onChangeColors={setColorsId}
-        />
+      <AthletePreviewProvider ceded={ceded}>
         <View style={styles.previewArea}>
           <DevicePreviewPair
             screen={{ background: palette.background, content: palette.text }}
             render={() => (
-              <MobileShell bare palette={colorsId}>
+              <MobileShell bare>
                 <PreviewTabContent />
               </MobileShell>
             )}
@@ -261,68 +148,7 @@ const styles = StyleSheet.create({
   page: {
     flex: 1,
     minHeight: 0,
-    gap: spacing.lg,
-    paddingVertical: spacing.lg,
-  },
-  intro: {
-    gap: spacing.xs,
-    maxWidth: 720,
-  },
-  backRow: {
-    alignSelf: 'flex-start',
-  },
-  title: {
-    ...typography.h2,
-    color: colors.text,
-  },
-  subtitle: {
-    ...typography.bodySmall,
-    color: colors.textSecondary,
-    lineHeight: 20,
-  },
-  modeRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
     gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  modeRowLabel: {
-    ...typography.bodySmall,
-    color: colors.textSecondary,
-    fontWeight: '700',
-  },
-  modeChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  modeChipActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accent,
-  },
-  modeChipPressed: {
-    opacity: 0.9,
-  },
-  modeChipText: {
-    ...typography.bodySmall,
-    color: colors.textSecondary,
-    fontWeight: '700',
-  },
-  modeChipTextActive: {
-    color: colors.black,
-  },
-  modeChipTrainer: {
-    borderColor: colors.accentBlue,
-    backgroundColor: colors.surface,
-  },
-  modeChipTrainerText: {
-    ...typography.bodySmall,
-    color: colors.accentBlue,
-    fontWeight: '700',
   },
   previewArea: {
     flex: 1,

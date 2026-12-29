@@ -10,7 +10,7 @@ import {
 
 import { useAuth } from '@/hooks/useAuth';
 import { isAdminRole } from '@/lib/athleteService';
-import { fetchMyGyms, type GymMembershipContext } from '@/lib/gymService';
+import { fetchGymsForGlobalAdmin, fetchMyGyms, type GymMembershipContext } from '@/lib/gymService';
 import { canManageGym, canOperateGym, type Gym, type GymUserRole } from '@/lib/gymTypes';
 
 interface GymContextValue {
@@ -65,7 +65,18 @@ export function GymProvider({ children }: { children: ReactNode }) {
 
     setLoading(true);
     const result = await fetchMyGyms();
-    const loaded = result.data ?? [];
+    let loaded = result.data ?? [];
+
+    if (loaded.length === 0 && isAdminRole(user.role)) {
+      const adminGyms = await fetchGymsForGlobalAdmin();
+      loaded = (adminGyms.data ?? []).map((gym) => ({ gym, role: 'owner' as const }));
+      if (adminGyms.error && loaded.length === 0) {
+        setMemberships([]);
+        setError(adminGyms.error);
+        setLoading(false);
+        return;
+      }
+    }
 
     setMemberships(loaded);
     setError(result.error ?? null);
@@ -74,7 +85,7 @@ export function GymProvider({ children }: { children: ReactNode }) {
       return loaded[0]?.gym.id ?? null;
     });
     setLoading(false);
-  }, [user?.id]);
+  }, [user?.id, user?.role]);
 
   useEffect(() => {
     void load();

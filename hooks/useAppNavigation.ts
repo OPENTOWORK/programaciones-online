@@ -2,6 +2,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 
 import { useAthletePreviewNavigation } from '@/hooks/useAthletePreviewMode';
+import { useGymMobilePreviewMode } from '@/hooks/useGymMobilePreview';
 import { useTrainerMobilePreviewNavigation } from '@/hooks/useTrainerMobilePreview';
 import { safeGoBack } from '@/lib/navigation';
 import { hrefToTrainerPreviewNavAction } from '@/lib/trainerMobilePreviewRoutes';
@@ -10,6 +11,7 @@ export function useAppNavigation() {
   const router = useRouter();
   const athleteNav = useAthletePreviewNavigation();
   const previewNav = useTrainerMobilePreviewNavigation();
+  const gymPreview = useGymMobilePreviewMode();
 
   const push = useCallback(
     (href: Href) => {
@@ -18,9 +20,10 @@ export function useAppNavigation() {
         return;
       }
       if (previewNav?.pushHref(href)) return;
+      if (gymPreview.enabled && gymPreview.pushHref(href)) return;
       router.push(href);
     },
-    [athleteNav, previewNav, router],
+    [athleteNav, gymPreview, previewNav, router],
   );
 
   const replace = useCallback(
@@ -30,9 +33,10 @@ export function useAppNavigation() {
         return;
       }
       if (previewNav?.replaceHref(href)) return;
+      if (gymPreview.enabled && gymPreview.replaceHref(href)) return;
       router.replace(href);
     },
-    [athleteNav, previewNav, router],
+    [athleteNav, gymPreview, previewNav, router],
   );
 
   const back = useCallback(
@@ -63,9 +67,19 @@ export function useAppNavigation() {
         return;
       }
 
+      if (gymPreview.enabled) {
+        if (gymPreview.canGoBack()) {
+          gymPreview.pop();
+          return;
+        }
+        if (gymPreview.replaceHref(fallback)) return;
+        gymPreview.replaceHref('/gym');
+        return;
+      }
+
       safeGoBack(router, fallback);
     },
-    [athleteNav, previewNav, router],
+    [athleteNav, gymPreview, previewNav, router],
   );
 
   return useMemo(
@@ -78,8 +92,10 @@ export function useAppNavigation() {
           ? athleteNav.canGoBack()
           : previewNav
             ? previewNav.canGoBack()
-            : router.canGoBack(),
+            : gymPreview.enabled
+              ? gymPreview.canGoBack()
+              : router.canGoBack(),
     }),
-    [athleteNav, back, previewNav, push, replace, router],
+    [athleteNav, back, gymPreview, previewNav, push, replace, router],
   );
 }

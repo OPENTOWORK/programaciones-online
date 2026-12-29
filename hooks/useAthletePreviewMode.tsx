@@ -2,6 +2,7 @@ import type { Href } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { useAuth } from '@/hooks/useAuth';
+import { useStaffPreviewRole } from '@/hooks/useStaffPreviewRole';
 import { isTrainerRole } from '@/lib/athleteService';
 import {
   loadAthleteMobilePreviewSubject,
@@ -11,7 +12,7 @@ import {
   hrefToAthletePreviewNavAction,
   type AthletePreviewRoute,
 } from '@/lib/athleteMobilePreviewRoutes';
-import type { UserProfile } from '@/lib/types';
+import type { UserProfile, UserRole } from '@/lib/types';
 
 export type AthletePreviewTab = 'home' | 'programs' | 'progress' | 'trainer' | 'profile';
 
@@ -46,10 +47,16 @@ const AthletePreviewContext = createContext<AthletePreviewContextValue>({
 
 const AthletePreviewNavigationContext = createContext<AthletePreviewNavigationValue | null>(null);
 
-export function AthletePreviewProvider({ children }: { children: ReactNode }) {
+export function AthletePreviewProvider({
+  children,
+  ceded = false,
+}: {
+  children: ReactNode;
+  ceded?: boolean;
+}) {
   const [activeTab, setActiveTabState] = useState<AthletePreviewTab>('home');
   const [stack, setStack] = useState<AthletePreviewRoute[]>([]);
-  const [simulateCededAthlete, setSimulateCededAthleteState] = useState(true);
+  const [simulateCededAthlete, setSimulateCededAthleteState] = useState(ceded);
   const [previewSubject, setPreviewSubject] = useState<AthleteMobilePreviewSubject | null>(null);
   const [previewSubjectLoading, setPreviewSubjectLoading] = useState(false);
 
@@ -100,6 +107,12 @@ export function AthletePreviewProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const canGoBack = useCallback(() => stack.length > 0, [stack.length]);
+
+  useEffect(() => {
+    setSimulateCededAthleteState(ceded);
+    setStack([]);
+    setActiveTabState('home');
+  }, [ceded]);
 
   useEffect(() => {
     if (!simulateCededAthlete) {
@@ -158,6 +171,15 @@ export function AthletePreviewProvider({ children }: { children: ReactNode }) {
 
 export function useAthletePreviewMode() {
   return useContext(AthletePreviewContext);
+}
+
+/** Rol que ve la pantalla: previsualización de atleta, previsualización de staff, o el rol real. */
+export function useEffectiveRole(): UserRole | undefined {
+  const athletePreview = useAthletePreviewMode();
+  const staffPreviewRole = useStaffPreviewRole();
+  const { user } = useAuth();
+  if (athletePreview.enabled) return 'atleta';
+  return staffPreviewRole ?? user?.role;
 }
 
 export function useAthletePreviewNavigation() {

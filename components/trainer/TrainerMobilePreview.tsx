@@ -8,6 +8,7 @@ import TrainerChatsScreen from '@/app/trainer/chats/index';
 import TrainerScreen from '@/app/tabs/trainer';
 import { DevicePreviewPair } from '@/components/trainer/DevicePreviewFrame';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { AthleteColorStripe } from '@/components/ui/AthleteColorStripe';
 import { MobileShell } from '@/components/ui/MobileShell';
 import { colors, spacing, typography } from '@/constants/theme';
 import type { AppIconName } from '@/constants/icons';
@@ -37,6 +38,7 @@ function PreviewTabBar({
 }) {
   return (
     <View style={styles.tabBar}>
+      <AthleteColorStripe />
       {PREVIEW_TABS.map((tab) => {
         const focused = activeTab === tab.id;
         return (
@@ -110,7 +112,7 @@ export function TrainerMobilePreviewFrame() {
     <TrainerMobilePreviewProvider>
       <DevicePreviewPair
         render={() => (
-          <MobileShell bare palette="night">
+          <MobileShell bare>
             <PreviewPhoneContent />
           </MobileShell>
         )}
@@ -146,6 +148,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 8,
     width: '100%',
+    position: 'relative',
   },
   tabItem: {
     flex: 1,

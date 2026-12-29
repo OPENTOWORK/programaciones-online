@@ -130,7 +130,10 @@ export default function AthletePlanSessionScreen() {
           void runner.save(true).then((ok) => {
             if (!ok) return;
             if (date) {
-              router.replace({ pathname: '/calendar/[date]', params: { date } });
+              router.replace({
+                pathname: '/calendar/[date]',
+                params: { date, ...(id ? { planId: id } : {}) },
+              });
               return;
             }
             router.back('/tabs/programs');

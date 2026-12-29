@@ -14,11 +14,25 @@ export function formatDateParam(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-export function openCalendarDay(router: SessionRouter, date: Date) {
-  router.push({
-    pathname: '/calendar/[date]',
-    params: { date: formatDateParam(date) },
-  });
+export type CalendarDaySource = {
+  programId?: string;
+  planId?: string;
+};
+
+export function calendarDayHref(date: Date | string, source?: CalendarDaySource) {
+  const dateParam = typeof date === 'string' ? date : formatDateParam(date);
+  return {
+    pathname: '/calendar/[date]' as const,
+    params: {
+      date: dateParam,
+      ...(source?.programId ? { programId: source.programId } : {}),
+      ...(source?.planId ? { planId: source.planId } : {}),
+    },
+  };
+}
+
+export function openCalendarDay(router: SessionRouter, date: Date, source?: CalendarDaySource) {
+  router.push(calendarDayHref(date, source));
 }
 
 export function openScheduledSession(router: SessionRouter, item: SchedulePreviewItem) {

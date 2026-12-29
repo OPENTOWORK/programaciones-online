@@ -1,6 +1,6 @@
-import { usePathname, useRouter, type Href } from 'expo-router';
+import { usePathname, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -10,9 +10,12 @@ import { ThemePicker } from '@/components/ui/ThemePicker';
 import { ACCOUNT_DELETION_ROUTE } from '@/constants/legal';
 import { borderRadius, colors, spacing, typography, withAlpha } from '@/constants/theme';
 import type { AppIconName } from '@/constants/icons';
+import { useAppNavigation } from '@/hooks/useAppNavigation';
 import { useAuth } from '@/hooks/useAuth';
 import { useAppTheme } from '@/hooks/useAppTheme';
 import { useGym } from '@/hooks/useGym';
+import { useGymLayoutWidth } from '@/hooks/useGymLayoutWidth';
+import { useGymMobilePreviewMode } from '@/hooks/useGymMobilePreview';
 
 const SIDEBAR_WIDTH = 236;
 const WIDE_BREAKPOINT = 1024;
@@ -120,9 +123,11 @@ const NAV_ITEMS: GymNavItem[] = [
 ];
 
 export function GymShell({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const { width } = useWindowDimensions();
+  const router = useAppNavigation();
+  const routePathname = usePathname();
+  const gymPreview = useGymMobilePreviewMode();
+  const pathname = gymPreview.enabled ? gymPreview.pathname : routePathname;
+  const width = useGymLayoutWidth();
   const { user, signOut } = useAuth();
   const { gym, gymRole, memberships, permissions, selectGym } = useGym();
   const { nightMode, canChooseTheme, canToggleNightMode, toggleNightMode } = useAppTheme();

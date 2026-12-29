@@ -6,7 +6,7 @@ import { AppLogo } from '@/components/ui/AppLogo';
 import { Button } from '@/components/ui/Button';
 import { borderRadius, colors, spacing, typography, withAlpha } from '@/constants/theme';
 import type { AppUpdateStatus } from '@/lib/appUpdateService';
-import { currentStorePlatform, openStoreListing } from '@/lib/appVersion';
+import { openStoreListing } from '@/lib/appVersion';
 
 interface UpdateRequiredScreenProps {
   status: AppUpdateStatus;
@@ -20,7 +20,7 @@ const DEFAULT_IOS_MESSAGE =
 
 export function UpdateRequiredScreen({ status, onRetry }: UpdateRequiredScreenProps) {
   const storeUrl = status.storeUrl;
-  const platform = currentStorePlatform();
+  const platform = status.platform;
   const defaultMessage = platform === 'ios' ? DEFAULT_IOS_MESSAGE : DEFAULT_ANDROID_MESSAGE;
   const storeButtonTitle = platform === 'android' ? 'Ir a Google Play' : 'Actualizar ahora';
 

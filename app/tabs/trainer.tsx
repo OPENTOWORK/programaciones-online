@@ -7,7 +7,7 @@ import { TrainerClientsTable } from '@/components/trainer/TrainerClientsTable';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { ScreenWrapper } from '@/components/ui/ScreenWrapper';
 import { colors, spacing, typography } from '@/constants/theme';
-import { useAthletePreviewMode } from '@/hooks/useAthletePreviewMode';
+import { useAthletePreviewMode, useEffectiveRole } from '@/hooks/useAthletePreviewMode';
 import { useAuth } from '@/hooks/useAuth';
 import { useFocusRefresh } from '@/hooks/useFocusRefresh';
 import { fetchTeamStaffProfiles, isAdminRole, isTrainerRole } from '@/lib/athleteService';
@@ -28,7 +28,8 @@ function TrainerAthletesScreen() {
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [staff, setStaff] = useState<AthleteSummary[]>([]);
   const hasLoadedRef = useRef(false);
-  const admin = isAdminRole(user?.role);
+  const role = useEffectiveRole();
+  const admin = isAdminRole(role);
 
   const loadOverview = useCallback(async () => {
     if (!user?.id) {
@@ -43,8 +44,8 @@ function TrainerAthletesScreen() {
     if (!silent) setOverviewLoading(true);
     try {
       const [nextOverview, nextStaff] = await Promise.all([
-        fetchTrainerOverview(user.id, { athleteScope: isAdminRole(user.role) ? 'all' : 'assigned' }),
-        isAdminRole(user.role) ? fetchTeamStaffProfiles() : Promise.resolve([]),
+        fetchTrainerOverview(user.id, { athleteScope: isAdminRole(role) ? 'all' : 'assigned' }),
+        isAdminRole(role) ? fetchTeamStaffProfiles() : Promise.resolve([]),
       ]);
       setOverview(nextOverview);
       setStaff(nextStaff);
@@ -54,7 +55,7 @@ function TrainerAthletesScreen() {
     } finally {
       if (!silent) setOverviewLoading(false);
     }
-  }, [user?.id, user?.role]);
+  }, [role, user?.id]);
 
   useFocusRefresh(loadOverview);
 
@@ -129,10 +130,10 @@ function TrainerAthletesScreen() {
 }
 
 export default function TrainerScreen() {
-  const { user } = useAuth();
   const preview = useAthletePreviewMode();
+  const role = useEffectiveRole();
 
-  if (isTrainerRole(user?.role) && !preview.enabled) {
+  if (isTrainerRole(role) && !preview.enabled) {
     return <TrainerAthletesScreen />;
   }
 
